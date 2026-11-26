@@ -98,7 +98,7 @@ class _SolutionsScreenState extends State<SolutionsScreen> {
                   child: shown.isEmpty
                       ? const Padding(padding: EdgeInsets.all(16), child: EmptyState(title: 'Nothing here', body: 'No questions in this filter.'))
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                          padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + navBarInset(context)),
                           itemCount: shown.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 12),
                           itemBuilder: (context, i) {
@@ -247,7 +247,7 @@ class _ReportSheetState extends State<_ReportSheet> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + (MediaQuery.viewInsetsOf(context).bottom > 0 ? MediaQuery.viewInsetsOf(context).bottom : navBarInset(context))),
         child: done
             ? Column(
                 mainAxisSize: MainAxisSize.min,

@@ -107,7 +107,7 @@ class ChapterScreen extends StatelessWidget {
         body: Loader<Chapter>(
           load: (app) => app.repo.chapter(chapterId),
           builder: (context, c, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 28 + navBarInset(context)),
             children: [
               Pill(c.subject.label),
               const SizedBox(height: 10),

@@ -7,6 +7,10 @@ import '../state/app_state.dart';
 import '../theme/colors.dart';
 import '../theme/theme.dart';
 
+/// Height of the phone's navigation bar (gesture pill or 3 buttons). The app draws edge to
+/// edge, so anything at the very bottom of a page or sheet adds this to stay clear of it.
+double navBarInset(BuildContext context) => MediaQuery.paddingOf(context).bottom;
+
 class AppCard extends StatelessWidget {
   const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.color = Colors.white, this.borderColor = BrandColors.line, this.onTap});
   final Widget child;

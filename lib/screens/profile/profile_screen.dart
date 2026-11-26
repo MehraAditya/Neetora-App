@@ -20,7 +20,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 28 + navBarInset(context)),
         children: [
           AppCard(
             child: Row(
@@ -253,11 +253,17 @@ class _SheetBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + _bottom(context)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [Text(title, style: serif(size: 22)), const SizedBox(height: 16), ...children],
         ),
       );
+}
+
+/// Keyboard height when it's open, otherwise the navigation bar's.
+double _bottom(BuildContext context) {
+  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+  return keyboard > 0 ? keyboard : navBarInset(context);
 }

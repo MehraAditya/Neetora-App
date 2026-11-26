@@ -178,7 +178,7 @@ class _PracticeState extends State<_Practice> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 28 + navBarInset(context)),
         children: [
           AppCard(
             padding: const EdgeInsets.all(20),

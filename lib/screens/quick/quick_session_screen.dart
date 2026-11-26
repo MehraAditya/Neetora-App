@@ -333,7 +333,7 @@ class _SessionState extends State<_Session> {
     return Scaffold(
       appBar: AppBar(title: Text('${s.title} Quick Test', maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 28 + navBarInset(context)),
         children: [
           AppCard(
             padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),

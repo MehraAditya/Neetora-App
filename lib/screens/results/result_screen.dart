@@ -24,7 +24,7 @@ class ResultScreen extends StatelessWidget {
         body: Loader<AttemptResult>(
           load: (app) => app.repo.result(attemptId),
           builder: (context, r, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 28 + navBarInset(context)),
             children: [
               Text(r.title, style: serif(size: 26, height: 1.15)),
               const SizedBox(height: 4),
