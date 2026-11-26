@@ -50,6 +50,7 @@ class Question {
     required this.correct,
     this.explanation,
     this.imageUrl,
+    this.multiCorrect,
   });
   final String id;
   final Subject subject;
@@ -62,7 +63,10 @@ class Question {
   final Set<int> correct; // option indexes; more than one for "multiple" questions
   final String? explanation;
 
-  bool get multi => correct.length > 1;
+  /// Set on offline mock papers, which carry no answer key; otherwise worked out from [correct].
+  final bool? multiCorrect;
+
+  bool get multi => multiCorrect ?? correct.length > 1;
 
   bool isCorrect(Set<int> picked) => picked.length == correct.length && picked.containsAll(correct);
 }
@@ -83,6 +87,8 @@ class MockTest {
     this.partialMarking = false,
     this.opensAt,
     this.releaseAt,
+    this.closesAt,
+    this.proctored = false,
     this.live = false,
     this.lateEntryMinutes = 30,
     this.attemptId,
@@ -99,6 +105,11 @@ class MockTest {
   final bool partialMarking;
   final DateTime? opensAt;
   final DateTime? releaseAt;
+  /// When entry closes for everyone (anytime mocks may have none).
+  final DateTime? closesAt;
+  /// Admin's choice per mock: block screenshots and screen recording, and record violations
+  /// (airplane mode off, Wi-Fi on, leaving the app, phone restart) with the result.
+  final bool proctored;
   final bool live;
   final int lateEntryMinutes;
   final String? attemptId;
@@ -138,6 +149,8 @@ class AttemptResult {
     required this.answers,
     this.marked = const {},
     this.partial = 0,
+    this.lateUpload = false,
+    this.violations = const [],
     this.rank,
     this.candidates,
     this.percentile,
@@ -159,6 +172,10 @@ class AttemptResult {
   /// Questions the student marked for review.
   final Set<String> marked;
   final int partial;
+  /// Answers reached the server more than 24 hours after the mock closed: kept, but not ranked.
+  final bool lateUpload;
+  /// What was recorded during a proctored mock (for admins), e.g. "airplane_off".
+  final List<String> violations;
   final int? rank;
   final int? candidates;
   final double? percentile;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../exam/offline_session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/mock_row.dart';
@@ -9,10 +10,11 @@ class TestsScreen extends StatelessWidget {
   const TestsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Loader<List<MockTest>>(
-        load: (app) => app.repo.mockTests(),
-        builder: (context, tests, reload) {
-          final active = tests.where((t) => const [MockState.open, MockState.inProgress, MockState.upcoming].contains(t.state)).toList();
+  Widget build(BuildContext context) => Loader<(List<MockTest>, Map<String, OfflineSession>)>(
+        load: (app) async => (await app.repo.mockTests(), await app.localExams()),
+        builder: (context, data, reload) {
+          final (tests, local) = data;
+          final active = tests.where((t) => const [MockState.open, MockState.inProgress, MockState.upcoming].contains(t.state) && !(local[t.id]?.submitted ?? false)).toList();
           final past = tests.where((t) => !active.contains(t)).toList();
           return RefreshIndicator(
             color: BrandColors.brand700,
@@ -29,12 +31,12 @@ class TestsScreen extends StatelessWidget {
                 else ...[
                   if (active.isNotEmpty) ...[
                     const _Group('Open and upcoming'),
-                    DividedCard(children: [for (final t in active) MockRow(test: t)]),
+                    DividedCard(children: [for (final t in active) MockRow(test: t, local: local[t.id])]),
                     const SizedBox(height: 22),
                   ],
                   if (past.isNotEmpty) ...[
                     const _Group('Submitted and past'),
-                    DividedCard(children: [for (final t in past) MockRow(test: t)]),
+                    DividedCard(children: [for (final t in past) MockRow(test: t, local: local[t.id])]),
                   ],
                 ],
               ],

@@ -5,7 +5,9 @@ import 'data/models.dart';
 import 'screens/analytics/analytics_screen.dart';
 import 'screens/auth/auth_screens.dart';
 import 'screens/auth/splash_screen.dart';
+import 'exam/offline_session.dart';
 import 'screens/exam/exam_screen.dart';
+import 'screens/exam/submitted_screen.dart';
 import 'screens/home/dashboard_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/practice/practice_screens.dart';
@@ -55,6 +57,10 @@ GoRouter buildRouter(AppState app) => GoRouter(
         GoRoute(
           path: '/exam/:testId',
           pageBuilder: (_, s) => MaterialPage(fullscreenDialog: true, child: ExamScreen(testId: s.pathParameters['testId']!)),
+        ),
+        GoRoute(
+          path: '/submitted/:testId',
+          builder: (_, s) => SubmittedScreen(reason: SubmitReason.values.asNameMap()[s.uri.queryParameters['reason']] ?? SubmitReason.student),
         ),
         GoRoute(path: '/result/:id', builder: (_, s) => ResultScreen(attemptId: s.pathParameters['id']!)),
         GoRoute(path: '/result/:id/solutions', builder: (_, s) => SolutionsScreen(attemptId: s.pathParameters['id']!)),

@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/models.dart';
+import '../exam/offline_session.dart';
 import '../theme/colors.dart';
 import '../util/format.dart';
 import 'common.dart';
 
 /// One mock test in a list, with the action that fits its state.
 class MockRow extends StatelessWidget {
-  const MockRow({super.key, required this.test});
+  const MockRow({super.key, required this.test, this.local});
   final MockTest test;
+
+  /// This phone's attempt at the mock, if it hasn't reached the server yet.
+  final OfflineSession? local;
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +23,14 @@ class MockRow extends StatelessWidget {
     Widget? badge;
     Widget? action;
     String? note;
+    final l = local;
+    if (l != null && l.submitted) {
+      badge = const Pill('Submitted', tone: Tone.green);
+      note = 'Result awaited';
+    } else if (l != null && l.started) {
+      badge = const Pill('In progress', tone: Tone.amber);
+      action = FilledButton(style: _small, onPressed: () => context.push('/test/${t.id}'), child: const Text('Resume'));
+    } else {
     switch (t.state) {
       case MockState.upcoming:
         badge = _CountdownPill(target: t.opensAt!, live: t.live);
@@ -27,7 +39,7 @@ class MockRow extends StatelessWidget {
         action = FilledButton(style: _small, onPressed: () => context.push('/test/${t.id}'), child: const Text('Start mock'));
       case MockState.inProgress:
         badge = const Pill('In progress', tone: Tone.amber);
-        action = FilledButton(style: _small, onPressed: () => context.push('/exam/${t.id}'), child: const Text('Resume'));
+        action = FilledButton(style: _small, onPressed: () => context.push('/test/${t.id}'), child: const Text('Resume'));
       case MockState.pendingResults:
         note = t.releaseAt != null ? 'Result on ${fmtDateTime(t.releaseAt!)}' : 'Result awaited';
       case MockState.results:
@@ -35,6 +47,7 @@ class MockRow extends StatelessWidget {
         action = OutlinedButton(style: _smallOutlined, onPressed: () => context.push('/result/${t.resultId}'), child: const Text('View result'));
       case MockState.closed:
         badge = const Pill('Entry closed', tone: Tone.grey);
+    }
     }
 
     return InkWell(

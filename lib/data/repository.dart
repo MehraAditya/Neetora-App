@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'models.dart';
 
 const quickTestSize = 15;
+
+/// Answers uploaded later than this after a mock closes are kept but not ranked.
+const lateUploadLimit = Duration(hours: 24);
 const targetYears = [2027, 2028, 2029, 2030];
 
 class DashboardData {
@@ -28,14 +31,52 @@ class DashboardData {
   final List<AttemptResult> recent;
 }
 
-class ExamPaper {
-  const ExamPaper({required this.attemptId, required this.test, required this.questions, required this.endsAt, this.answers = const {}, this.marked = const {}});
+/// A Full-Length Mock paper for offline use. Questions carry no answer key or explanations.
+class PaperDownload {
+  const PaperDownload({
+    required this.attemptId,
+    required this.test,
+    required this.questions,
+    required this.serverTime,
+    this.liveEndsAt,
+    this.practice = false,
+  });
   final String attemptId;
   final MockTest test;
   final List<Question> questions;
-  final DateTime endsAt;
+  /// The server's clock when the paper was issued: the anchor for the exam's own clock.
+  final DateTime serverTime;
+  final DateTime? liveEndsAt;
+  final bool practice;
+}
+
+/// A finished offline attempt, sent once the phone is back online. Times are server time,
+/// worked out on the phone from the download anchor plus time-since-boot.
+class ExamSubmission {
+  const ExamSubmission({
+    required this.attemptId,
+    required this.testId,
+    required this.answers,
+    required this.marked,
+    required this.startedAt,
+    required this.submittedAt,
+    required this.elapsedSeconds,
+    required this.reason,
+    this.warnings = 0,
+    this.violations = const [],
+    this.rebooted = false,
+  });
+  final String attemptId;
+  final String testId;
   final Map<String, Set<int>> answers;
   final Set<String> marked;
+  final DateTime startedAt;
+  final DateTime submittedAt;
+  final int elapsedSeconds;
+  final String reason; // student, timeUp, connection
+  final int warnings;
+  final List<({String type, DateTime at})> violations;
+  final bool rebooted;
 }
 
 class AuthException implements Exception {
@@ -89,10 +130,11 @@ abstract class Repository {
   // Mock tests
   Future<List<MockTest>> mockTests();
   Future<MockTest> mockTest(String id);
-  Future<ExamPaper> startAttempt(String testId);
-  Future<void> saveAnswer(String attemptId, String questionId, Set<int> selected);
-  Future<void> saveMarked(String attemptId, Set<String> marked);
-  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required Set<String> marked, required int timeTakenSeconds});
+  /// Issues the paper for an offline attempt (needs internet). [onProgress] runs from 0 to 1.
+  Future<PaperDownload> downloadPaper(String testId, {void Function(double progress)? onProgress});
+  /// Sends a finished attempt. Same attemptId twice returns the same result (safe to retry).
+  /// More than 24 hours after the mock closed, it's accepted but marked late and not ranked.
+  Future<AttemptResult> uploadSubmission(ExamSubmission submission);
   Future<AttemptResult> result(String attemptId);
 
   // Quick tests

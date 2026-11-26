@@ -1,8 +1,19 @@
 import 'package:intl/intl.dart';
 
-String fmtDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
-String fmtDateTime(DateTime d) => DateFormat('d MMM, h:mm a').format(d);
-String fmtDayLong(DateTime d) => DateFormat('EEEE, d MMMM').format(d);
+// Every date and time the app shows is India time (IST, UTC+5:30), whatever timezone the phone
+// or the server is set to, as on the website (Asia/Kolkata). Times are stored and sent as
+// absolute instants; only display converts. India has no daylight saving, so the offset is fixed.
+const istOffset = Duration(hours: 5, minutes: 30);
+
+/// [d] as India wall-clock time (a UTC DateTime whose fields read as IST).
+DateTime ist(DateTime d) => d.toUtc().add(istOffset);
+
+/// Now, in India.
+DateTime istNow() => ist(DateTime.now());
+
+String fmtDate(DateTime d) => DateFormat('d MMM yyyy').format(ist(d));
+String fmtDateTime(DateTime d) => '${DateFormat('d MMM, h:mm a').format(ist(d))} IST';
+String fmtDayLong(DateTime d) => DateFormat('EEEE, d MMMM').format(ist(d));
 
 /// 4 → "4", 3.5 → "3.5", −1 → "−1"
 String fmtMarks(double v) {

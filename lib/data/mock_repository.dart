@@ -23,7 +23,6 @@ class MockRepository implements Repository {
   late List<Chapter> _chapters;
   late List<MockTest> _mocks;
   final Map<String, AttemptResult> _results = {};
-  final Map<String, ExamPaper> _attempts = {};
   final Map<String, QuickSession> _sessions = {};
   final List<QuickTestRecord> _pastQuick = [];
   final Map<String, List<CommentThread>> _comments = {};
@@ -102,6 +101,7 @@ class MockRepository implements Repository {
         questionCount: _demoPaper.length,
         state: MockState.open,
         partialMarking: true,
+        proctored: true,
         sections: _sectionsOf(_demoPaper),
       ),
       MockTest(
@@ -175,6 +175,8 @@ class MockRepository implements Repository {
     int? rank,
     int? candidates,
     bool ranked = true,
+    bool lateUpload = false,
+    List<String> violations = const [],
   }) {
     var score = 0.0, correct = 0, incorrect = 0, partial = 0, unattempted = 0;
     final sections = <SectionScore>[];
@@ -230,6 +232,8 @@ class MockRepository implements Repository {
       candidates: candidates,
       percentile: (rank != null && candidates != null) ? ((candidates - rank) * 100 / candidates) : null,
       ranked: ranked,
+      lateUpload: lateUpload,
+      violations: violations,
     );
   }
 
@@ -357,75 +361,72 @@ class MockRepository implements Repository {
         marksCorrect: t.marksCorrect,
         marksWrong: t.marksWrong,
         partialMarking: t.partialMarking,
+        closesAt: t.closesAt,
+        proctored: t.proctored,
         attemptId: attemptId,
         resultId: resultId,
         sections: t.sections,
       );
 
-  @override
-  Future<ExamPaper> startAttempt(String testId) => _delay(() {
-        final test = _mocks.firstWhere((m) => m.id == testId);
-        final existing = test.attemptId == null ? null : _attempts[test.attemptId];
-        if (existing != null) return existing;
-        final attemptId = _id('a');
-        // Sample papers are built from the sample bank, ordered by section as in NEET.
-        final questions = test.id == 'm-demo' ? _demoPaper : [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s)];
-        final paper = ExamPaper(
-          attemptId: attemptId,
-          test: test,
-          questions: questions,
-          endsAt: DateTime.now().add(Duration(minutes: test.durationMinutes)),
-          answers: {},
-          marked: {},
-        );
-        _attempts[attemptId] = paper;
-        if (test.state != MockState.results) _replaceMock(_withState(test, MockState.inProgress, attemptId: attemptId));
-        return paper;
-      });
+  /// Papers issued for offline attempts, by attempt id. The answer key stays here.
+  final Map<String, ({MockTest test, List<Question> questions, DateTime issuedAt, bool practice})> _issued = {};
 
   @override
-  Future<void> saveAnswer(String attemptId, String questionId, Set<int> selected) => _delay(() {
-        final p = _attempts[attemptId];
-        if (p == null) return;
-        if (selected.isEmpty) {
-          p.answers.remove(questionId);
-        } else {
-          p.answers[questionId] = {...selected};
-        }
-      });
+  Future<PaperDownload> downloadPaper(String testId, {void Function(double progress)? onProgress}) async {
+    final test = _mocks.firstWhere((m) => m.id == testId);
+    if (!const [MockState.open, MockState.results].contains(test.state)) throw const RepoException('This mock can’t be taken right now.');
+    // The paper arrives in parts (questions, then figures); report progress as it does.
+    for (var i = 1; i <= 10; i++) {
+      await Future<void>.delayed(latency ~/ 3);
+      onProgress?.call(i / 10);
+    }
+    final attemptId = _id('a');
+    final questions = test.id == 'm-demo' ? _demoPaper : [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s)];
+    final practice = test.state == MockState.results;
+    final now = DateTime.now();
+    _issued[attemptId] = (test: test, questions: questions, issuedAt: now, practice: practice);
+    return PaperDownload(
+      attemptId: attemptId,
+      test: test,
+      // Only what the student sees: no correct options, no explanations.
+      questions: [
+        for (final q in questions)
+          Question(id: q.id, subject: q.subject, chapterId: q.chapterId, text: q.text, options: q.options, correct: const {}, multiCorrect: q.multi, imageUrl: q.imageUrl),
+      ],
+      serverTime: now,
+      practice: practice,
+    );
+  }
 
   @override
-  Future<void> saveMarked(String attemptId, Set<String> marked) => _delay(() {
-        final p = _attempts[attemptId];
-        if (p == null) return;
-        p.marked
-          ..clear()
-          ..addAll(marked);
-      });
-
-  @override
-  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required Set<String> marked, required int timeTakenSeconds}) =>
-      _delay(() {
-        final paper = _attempts.remove(attemptId)!;
-        final t = paper.test;
-        final practice = t.state == MockState.results;
+  Future<AttemptResult> uploadSubmission(ExamSubmission sub) => _delay(() {
+        final done = _results[sub.attemptId];
+        if (done != null) return done; // already received: safe to retry
+        final issued = _issued[sub.attemptId];
+        if (issued == null) throw const RepoException('This attempt isn’t known.');
+        final t = issued.test;
+        final closed = t.closesAt ?? sub.submittedAt;
+        final late = DateTime.now().difference(closed) > lateUploadLimit;
+        final ranked = !issued.practice && !late;
         final res = _grade(
-          id: attemptId,
+          id: sub.attemptId,
           testId: t.id,
           title: t.title,
-          date: DateTime.now(),
-          questions: paper.questions,
-          answers: answers,
-          marked: marked,
+          date: sub.submittedAt,
+          questions: issued.questions,
+          answers: sub.answers,
+          marked: sub.marked,
           scheme: MarkingScheme(marksCorrect: t.marksCorrect, marksWrong: t.marksWrong, partialMarking: t.partialMarking),
-          seconds: timeTakenSeconds,
-          rank: practice ? 2104 : 1873,
+          seconds: sub.elapsedSeconds,
+          rank: ranked ? 1873 : 2104,
           candidates: 8412,
-          ranked: !practice,
+          ranked: ranked,
+          lateUpload: late,
+          violations: [for (final v in sub.violations) v.type],
         );
-        _results[attemptId] = res;
+        _results[sub.attemptId] = res;
         _touchStreak();
-        if (!practice) _replaceMock(_withState(t, MockState.results, resultId: attemptId));
+        if (!issued.practice) _replaceMock(_withState(t, MockState.results, resultId: sub.attemptId));
         return res;
       });
 

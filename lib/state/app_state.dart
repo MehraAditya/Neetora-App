@@ -2,12 +2,22 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../exam/offline_exams.dart';
+import '../exam/offline_session.dart';
 
 /// Session and refresh signal shared by every screen.
 class AppState extends ChangeNotifier {
-  AppState(this.repo);
+  AppState(this.repo, {OfflineExams? exams}) : exams = exams ?? OfflineExams(repo: repo) {
+    this.exams.onUploaded = dataChanged;
+  }
 
   final Repository repo;
+
+  /// Offline Full-Length Mocks kept on this phone (paper, answers, uploads).
+  final OfflineExams exams;
+
+  /// This phone's attempts that haven't reached the server yet, by mock id.
+  Future<Map<String, OfflineSession>> localExams() async => {for (final s in await exams.store.all()) if (!s.uploaded) s.testId: s};
   UserProfile? user;
   bool ready = false;
 

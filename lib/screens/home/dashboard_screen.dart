@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/marking.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../exam/offline_session.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
@@ -19,34 +20,39 @@ class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Loader<DashboardData>(
-        load: (app) => app.repo.dashboard(),
-        builder: (context, d, reload) => RefreshIndicator(
-          color: BrandColors.brand700,
-          onRefresh: reload,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
-              Text('Hi ${d.user.firstName} 👋', style: serif(size: 30)),
-              const SizedBox(height: 2),
-              Text(
-                '${d.user.targetYear != null ? 'NEET UG ${d.user.targetYear} · ' : ''}${fmtDayLong(DateTime.now())}',
-                style: const TextStyle(color: BrandColors.muted, fontSize: 13.5),
-              ),
-              const SizedBox(height: 18),
-              if (d.inProgress != null) ...[_ResumeBanner(test: d.inProgress!), const SizedBox(height: 14)],
-              _StreakCard(streak: d.streak),
-              const SizedBox(height: 14),
-              if (d.qotd != null)
-                _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
-              else
-                const EmptyState(title: 'Question of the Day', body: 'No questions in the bank yet.'),
-              const SizedBox(height: 14),
-              _NoteCard(note: d.note),
-              const SizedBox(height: 14),
-              const _QuickTestCard(),
-              const SizedBox(height: 14),
-              TileGrid(children: [
+  Widget build(BuildContext context) => Loader<(DashboardData, Map<String, OfflineSession>)>(
+    load: (app) async => (await app.repo.dashboard(), await app.localExams()),
+    builder: (context, data, reload) {
+      final (d, local) = data;
+      // A mock started on this phone and not submitted yet.
+      final running = local.values.where((s) => s.started && !s.submitted).firstOrNull;
+      return RefreshIndicator(
+        color: BrandColors.brand700,
+        onRefresh: reload,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          children: [
+            Text('Hi ${d.user.firstName} 👋', style: serif(size: 30)),
+            const SizedBox(height: 2),
+            Text(
+              '${d.user.targetYear != null ? 'NEET UG ${d.user.targetYear} · ' : ''}${fmtDayLong(DateTime.now())}',
+              style: const TextStyle(color: BrandColors.muted, fontSize: 13.5),
+            ),
+            const SizedBox(height: 18),
+            if (running != null) ...[_ResumeBanner(testId: running.testId, title: running.title), const SizedBox(height: 14)],
+            _StreakCard(streak: d.streak),
+            const SizedBox(height: 14),
+            if (d.qotd != null)
+              _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
+            else
+              const EmptyState(title: 'Question of the Day', body: 'No questions in the bank yet.'),
+            const SizedBox(height: 14),
+            _NoteCard(note: d.note),
+            const SizedBox(height: 14),
+            const _QuickTestCard(),
+            const SizedBox(height: 14),
+            TileGrid(
+              children: [
                 StatTile(
                   label: 'Mock tests taken',
                   value: '${d.analytics.testsTaken}',
@@ -55,62 +61,70 @@ class DashboardScreen extends StatelessWidget {
                 StatTile(label: 'Accuracy', value: '${d.analytics.accuracy}%', hint: 'All modes'),
                 StatTile(label: 'Questions solved', value: fmtInt(d.analytics.questionsSolved), hint: '${d.analytics.quickSolved} in Quick Tests'),
                 StatTile(label: 'Longest streak', value: '${d.streak.longest} 🔥'),
-              ]),
-              const SizedBox(height: 26),
-              SectionTitle('Full-Length Mock Tests', trailing: 'All mocks', onTrailing: () => context.go('/mocks')),
-              if (d.mocks.isEmpty)
-                const EmptyState(title: 'No mocks open right now', body: 'You’re all caught up. New mocks will appear here.')
-              else
-                DividedCard(children: [for (final m in d.mocks) MockRow(test: m)]),
-              const SizedBox(height: 26),
-              const SectionTitle('Recent mock results'),
-              if (d.recent.isEmpty)
-                const EmptyState(title: 'No released results yet', body: 'Your scores, ranks and solutions appear here once results are out.')
-              else
-                DividedCard(children: [for (final r in d.recent) _ResultRow(result: r)]),
-              const SizedBox(height: 26),
-              const SectionTitle('Focus areas'),
-              if (d.analytics.weakest.isEmpty)
-                const EmptyState(title: 'Not enough data yet', body: 'Answer a few more questions and we’ll point out the chapters that need attention.')
-              else
-                DividedCard(children: [for (final c in d.analytics.weakest.take(4)) _FocusRow(chapter: c)]),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: () => context.go('/practice'), child: const Text('Chapter-wise Practice')),
-            ],
-          ),
-        ),
-      );
-}
-
-class _ResumeBanner extends StatelessWidget {
-  const _ResumeBanner({required this.test});
-  final MockTest test;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-        color: BrandColors.warnBg,
-        borderColor: BrandColors.warnLine,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('You have a mock test in progress', style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.warnText)),
-                  const SizedBox(height: 2),
-                  Text('${test.title}. The timer is still running.', style: const TextStyle(fontSize: 13, color: BrandColors.warnText)),
-                ],
+              ],
+            ),
+            const SizedBox(height: 26),
+            SectionTitle('Full-Length Mock Tests', trailing: 'All mocks', onTrailing: () => context.go('/mocks')),
+            if (d.mocks.isEmpty)
+              const EmptyState(title: 'No mocks open right now', body: 'You’re all caught up. New mocks will appear here.')
+            else
+              DividedCard(
+                children: [for (final m in d.mocks) MockRow(test: m, local: local[m.id])],
               ),
-            ),
-            const SizedBox(width: 10),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              onPressed: () => context.push('/exam/${test.id}'),
-              child: const Text('Resume'),
-            ),
+            const SizedBox(height: 26),
+            const SectionTitle('Recent mock results'),
+            if (d.recent.isEmpty)
+              const EmptyState(title: 'No released results yet', body: 'Your scores, ranks and solutions appear here once results are out.')
+            else
+              DividedCard(children: [for (final r in d.recent) _ResultRow(result: r)]),
+            const SizedBox(height: 26),
+            const SectionTitle('Focus areas'),
+            if (d.analytics.weakest.isEmpty)
+              const EmptyState(title: 'Not enough data yet', body: 'Answer a few more questions and we’ll point out the chapters that need attention.')
+            else
+              DividedCard(children: [for (final c in d.analytics.weakest.take(4)) _FocusRow(chapter: c)]),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: () => context.go('/practice'), child: const Text('Chapter-wise Practice')),
           ],
         ),
       );
+    },
+  );
+}
+
+class _ResumeBanner extends StatelessWidget {
+  const _ResumeBanner({required this.testId, required this.title});
+  final String testId;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    color: BrandColors.warnBg,
+    borderColor: BrandColors.warnLine,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'You have a mock test in progress',
+                style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.warnText),
+              ),
+              const SizedBox(height: 2),
+              Text('$title. The timer is still running.', style: const TextStyle(fontSize: 13, color: BrandColors.warnText)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+          onPressed: () => context.push('/test/$testId'),
+          child: const Text('Resume'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _StreakCard extends StatelessWidget {
@@ -121,20 +135,20 @@ class _StreakCard extends StatelessWidget {
   String get _title => streak.activeToday
       ? '${streak.current}-day streak!'
       : streak.current > 0
-          ? 'Keep your streak alive'
-          : streak.longest > 0
-              ? 'Start a new streak today'
-              : 'Start your streak';
+      ? 'Keep your streak alive'
+      : streak.longest > 0
+      ? 'Start a new streak today'
+      : 'Start your streak';
 
   String get _subtitle => streak.activeToday
       ? '${streak.answersToday} question${streak.answersToday == 1 ? '' : 's'} answered today. Come back tomorrow to make it ${streak.current + 1}.'
       : streak.current > 0
-          ? '⌛ Answer one question before midnight to keep your ${streak.current}-day streak.'
-          : 'Answer any question — Question of the Day, a Quick Test or practice — to light the flame.';
+      ? '⌛ Answer one question before midnight to keep your ${streak.current}-day streak.'
+      : 'Answer any question — Question of the Day, a Quick Test or practice — to light the flame.';
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
+    final today = istNow(); // streak days follow India time, like the website
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     return AppCard(
       child: Row(
@@ -184,16 +198,19 @@ class _DayDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 24,
-        height: 24,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? BrandColors.brand700 : Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: on ? BrandColors.brand700 : (today ? BrandColors.brand400 : BrandColors.line), width: today && !on ? 1.6 : 1),
-        ),
-        child: Text(letter, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BrandColors.muted)),
-      );
+    width: 24,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: on ? BrandColors.brand700 : Colors.white,
+      shape: BoxShape.circle,
+      border: Border.all(color: on ? BrandColors.brand700 : (today ? BrandColors.brand400 : BrandColors.line), width: today && !on ? 1.6 : 1),
+    ),
+    child: Text(
+      letter,
+      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BrandColors.muted),
+    ),
+  );
 }
 
 class _QotdCard extends StatefulWidget {
@@ -245,12 +262,21 @@ class _QotdCardState extends State<_QotdCard> {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Question of the Day', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BrandColors.brand900))),
+              const Expanded(
+                child: Text(
+                  'Question of the Day',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BrandColors.brand900),
+                ),
+              ),
               Pill(q.subject.label),
             ],
           ),
           const SizedBox(height: 12),
-          QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w500, color: BrandColors.ink)),
+          QText(
+            q.text,
+            imageUrl: q.imageUrl,
+            style: const TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w500, color: BrandColors.ink),
+          ),
           const SizedBox(height: 14),
           if (q.multi && a == null) const MultiHint(),
           for (var i = 0; i < 4; i++)
@@ -266,10 +292,7 @@ class _QotdCardState extends State<_QotdCard> {
               padding: const EdgeInsets.only(top: 4, bottom: 4),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  onPressed: _picked.isEmpty || _busy ? null : _check,
-                  child: Text(_busy ? 'Checking…' : 'Check answer'),
-                ),
+                child: FilledButton(onPressed: _picked.isEmpty || _busy ? null : _check, child: Text(_busy ? 'Checking…' : 'Check answer')),
               ),
             )
           else ...[
@@ -299,29 +322,34 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
-        color: BrandColors.cream50,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    color: BrandColors.cream50,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.sticky_note_2_outlined, size: 18, color: BrandColors.brand700),
-                const SizedBox(width: 6),
-                const Expanded(child: Text('Note of the Day', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BrandColors.brand900))),
-                if (note?.subject != null) Pill(note!.subject!.label, tone: Tone.grey),
-              ],
+            const Icon(Icons.sticky_note_2_outlined, size: 18, color: BrandColors.brand700),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'Note of the Day',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BrandColors.brand900),
+              ),
             ),
-            const SizedBox(height: 10),
-            if (note == null)
-              const Text('No note today. Check back tomorrow.', style: TextStyle(color: BrandColors.muted))
-            else ...[
-              Text(note!.title, style: serif(size: 20, height: 1.2)),
-              const SizedBox(height: 6),
-              Text(note!.body, style: const TextStyle(height: 1.55, fontSize: 14.5)),
-            ],
+            if (note?.subject != null) Pill(note!.subject!.label, tone: Tone.grey),
           ],
         ),
-      );
+        const SizedBox(height: 10),
+        if (note == null)
+          const Text('No note today. Check back tomorrow.', style: TextStyle(color: BrandColors.muted))
+        else ...[
+          Text(note!.title, style: serif(size: 20, height: 1.2)),
+          const SizedBox(height: 6),
+          Text(note!.body, style: const TextStyle(height: 1.55, fontSize: 14.5)),
+        ],
+      ],
+    ),
+  );
 }
 
 class _QuickTestCard extends StatelessWidget {
@@ -329,23 +357,25 @@ class _QuickTestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
           children: [
-            const Row(
-              children: [
-                Expanded(child: Text('Quick Test', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BrandColors.brand900))),
-                Text('$quickTestSize questions', style: TextStyle(fontSize: 12, color: BrandColors.muted)),
-              ],
+            Expanded(
+              child: Text(
+                'Quick Test',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BrandColors.brand900),
+              ),
             ),
-            const SizedBox(height: 12),
-            TileGrid(
-              gap: 8,
-              children: [for (final s in Subject.values) SubjectStartTile(subject: s)],
-            ),
+            Text('$quickTestSize questions', style: TextStyle(fontSize: 12, color: BrandColors.muted)),
           ],
         ),
-      );
+        const SizedBox(height: 12),
+        TileGrid(gap: 8, children: [for (final s in Subject.values) SubjectStartTile(subject: s)]),
+      ],
+    ),
+  );
 }
 
 class SubjectStartTile extends StatelessWidget {
@@ -354,23 +384,31 @@ class SubjectStartTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: BrandColors.cream50,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: BrandColors.line)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push('/quick/new?subject=${subject.slug}'),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-            child: Row(
-              children: [
-                Expanded(child: Text(subject.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5))),
-                const Text('Start', style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.brand700, fontSize: 13)),
-                const Icon(Icons.chevron_right_rounded, color: BrandColors.brand700, size: 20),
-              ],
+    color: BrandColors.cream50,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: BrandColors.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => context.push('/quick/new?subject=${subject.slug}'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(subject.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
             ),
-          ),
+            const Text(
+              'Start',
+              style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.brand700, fontSize: 13),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: BrandColors.brand700, size: 20),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ResultRow extends StatelessWidget {
@@ -379,31 +417,34 @@ class _ResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: () => context.push('/result/${result.id}'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
+    onTap: () => context.push('/result/${result.id}'),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(result.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                Text(fmtDate(result.date), style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(result.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-                    Text(fmtDate(result.date), style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
-                  ],
-                ),
+              Text(
+                '${fmtMarks(result.score)}/${fmtMarks(result.maxScore)}',
+                style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.brand900),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${fmtMarks(result.score)}/${fmtMarks(result.maxScore)}', style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.brand900)),
-                  Text('${result.pct}%', style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
-                ],
-              ),
+              Text('${result.pct}%', style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
             ],
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _FocusRow extends StatelessWidget {
@@ -412,25 +453,30 @@ class _FocusRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: () => context.push('/chapter/${chapter.id}'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    onTap: () => context.push('/chapter/${chapter.id}'),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(chapter.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5))),
-                  Text('${chapter.accuracy}%', style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.wrong)),
-                ],
+              Expanded(
+                child: Text(chapter.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
               ),
-              const SizedBox(height: 2),
               Text(
-                '${chapter.subject.label} · ${chapter.correct}/${chapter.attempted} correct · practise now →',
-                style: const TextStyle(fontSize: 12, color: BrandColors.muted),
+                '${chapter.accuracy}%',
+                style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.wrong),
               ),
             ],
           ),
-        ),
-      );
+          const SizedBox(height: 2),
+          Text(
+            '${chapter.subject.label} · ${chapter.correct}/${chapter.attempted} correct · practise now →',
+            style: const TextStyle(fontSize: 12, color: BrandColors.muted),
+          ),
+        ],
+      ),
+    ),
+  );
 }

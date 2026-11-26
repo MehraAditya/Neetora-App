@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
-import '../../data/repository.dart';
+import '../../exam/offline_session.dart';
+import '../../platform/device.dart';
+import '../../platform/exam_focus.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
@@ -36,74 +38,177 @@ void _exitExamMode() {
   SystemChrome.setPreferredOrientations(const []); // back to the device's setting
 }
 
-class _ExamScreenState extends State<ExamScreen> {
+class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
+  /// Null while checking; false until the student allows BYD Prep to turn on Do Not Disturb.
+  bool? _focusReady;
+  bool _checking = false;
+  OfflineSession? _session;
+  bool _missing = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _enterExamMode();
+    _prepare();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _exitExamMode();
+    ExamFocus.stop(); // put the phone's own Do Not Disturb setting back
+    DeviceGuard.instance.setSecure(false);
     super.dispose();
   }
 
-  // Loaded once: unlike other pages, the exam must not reload when data
-  // changes elsewhere, or a submitted attempt would start a new one.
-  late Future<ExamPaper> _paper = context.read<AppState>().repo.startAttempt(widget.testId);
+  // Back from the settings page: check again and start if it's now allowed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _focusReady == false) _prepare();
+  }
+
+  /// Do Not Disturb is mandatory: the exam (and its timer) only starts once it's on. The paper
+  /// comes from the phone: it was fetched before the student went offline.
+  Future<void> _prepare() async {
+    if (_checking) return;
+    _checking = true;
+    final exams = context.read<AppState>().exams;
+    final ok = await ExamFocus.hasAccess() && await ExamFocus.start();
+    final s = ok ? await exams.openFor(widget.testId) : null;
+    if (s != null && s.proctored) await DeviceGuard.instance.setSecure(true); // no screenshots or recording
+    _checking = false;
+    if (!mounted) return;
+    setState(() {
+      _focusReady = ok;
+      _session = s;
+      _missing = ok && (s == null || s.submitted);
+    });
+  }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<ExamPaper>(
-    future: _paper,
-    builder: (context, snap) {
-      if (snap.hasData) return _Exam(paper: snap.data!);
+  Widget build(BuildContext context) {
+    if (_focusReady == false) return _FocusGate(onAllow: ExamFocus.openAccessSettings);
+    if (_missing) {
       return Scaffold(
         body: Center(
-          child: snap.hasError
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Couldn’t open the test.', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => setState(() => _paper = context.read<AppState>().repo.startAttempt(widget.testId)),
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                )
-              : const CircularProgressIndicator(color: BrandColors.brand700),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('This test isn’t open on this phone.', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: () => context.pop(), child: const Text('Back')),
+            ]),
+          ),
         ),
       );
-    },
-  );
+    }
+    if (_session == null) return const Scaffold(body: Center(child: CircularProgressIndicator(color: BrandColors.brand700)));
+    return _Exam(session: _session!);
+  }
+}
+
+/// Shown instead of the exam until the student allows Do Not Disturb. The timer hasn't started.
+class _FocusGate extends StatelessWidget {
+  const _FocusGate({required this.onAllow});
+  final VoidCallback onAllow;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: BrandColors.cream200,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded)),
+                ),
+                const Spacer(),
+                Center(
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: const BoxDecoration(color: BrandColors.brand100, shape: BoxShape.circle),
+                    child: const Icon(Icons.do_not_disturb_on_outlined, size: 36, color: BrandColors.brand800),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text('Turn on Do Not Disturb to start', textAlign: TextAlign.center, style: serif(size: 26, height: 1.15)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Mock tests run with Do Not Disturb on, so notifications and calls can’t interrupt you. '
+                  'BYD Prep switches it on when the exam starts and back to your usual setting when you finish. Alarms still ring.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: BrandColors.muted, height: 1.5, fontSize: 14.5),
+                ),
+                const SizedBox(height: 18),
+                const _Step(n: 1, text: 'Tap the button below.'),
+                const _Step(n: 2, text: 'Find BYD Prep in the list and switch it on.'),
+                const _Step(n: 3, text: 'Come back. The exam starts on its own; the timer hasn’t started yet.'),
+                const Spacer(),
+                FilledButton(onPressed: onAllow, child: const Text('Allow Do Not Disturb')),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.n, required this.text});
+  final int n;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: BrandColors.brand700, shape: BoxShape.circle),
+            child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, height: 1.4))),
+        ]),
+      );
 }
 
 enum _Save { idle, saving, saved, error }
 
 class _Exam extends StatefulWidget {
-  const _Exam({required this.paper});
-  final ExamPaper paper;
+  const _Exam({required this.session});
+  final OfflineSession session;
 
   @override
   State<_Exam> createState() => _ExamState();
 }
 
 class _ExamState extends State<_Exam> with WidgetsBindingObserver {
-  late final List<Question> qs = widget.paper.questions;
-  late final Map<String, Set<int>> answers = {
-    for (final e in widget.paper.answers.entries) e.key: {...e.value},
-  };
-  late final Set<String> marked = {...widget.paper.marked};
-  final Set<String> visited = {};
+  // Everything lives in the offline session, which is saved (encrypted) on every change.
+  OfflineSession get session => widget.session;
+  late final List<Question> qs = session.questions;
+  Map<String, Set<int>> get answers => session.answers;
+  Set<String> get marked => session.marked;
+  Set<String> get visited => session.visited;
   int index = 0;
   _Save save = _Save.idle;
   int appSwitches = 0;
   bool submitting = false;
   Timer? _tick;
-  final DateTime startedAt = DateTime.now();
+  int _ticks = 0;
+  late int _remainingMs = session.durationSec * 1000;
+  /// Set while the phone is online: the exam is covered until airplane mode is back on.
+  OfflineStatus? _offline;
 
-  Duration get remaining => widget.paper.endsAt.difference(DateTime.now());
+  final device = DeviceGuard.instance;
+
+  Duration get remaining => Duration(milliseconds: _remainingMs);
   Question get q => qs[index];
   Set<int> get picked => answers[q.id] ?? const {};
 
@@ -112,14 +217,42 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     visited.add(q.id);
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (remaining <= Duration.zero && !submitting) {
-        _submit(auto: true);
-      } else {
-        setState(() {});
-      }
-    });
+    _begin();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+  }
+
+  /// Starts the exam clock (only the first time) from the phone's time-since-boot.
+  Future<void> _begin() async {
+    final exams = context.read<AppState>().exams;
+    final mono = await device.elapsedRealtimeMs();
+    final boot = await device.bootCount();
+    session.start(mono, boot);
+    await exams.save(session);
+    _onTick();
+  }
+
+  /// Every second: time left, and whether the phone is still offline.
+  Future<void> _onTick() async {
+    if (!mounted || submitting || !session.started) return;
+    final exams = context.read<AppState>().exams;
+    final mono = await device.elapsedRealtimeMs();
+    final boot = await device.bootCount();
+    _remainingMs = session.remainingMs(mono, boot);
+    if (_remainingMs <= 0) return _submit(SubmitReason.timeUp);
+
+    if (device.supported) {
+      final st = await device.offlineStatus();
+      final event = session.checkConnection(st, session.serverNowMs(mono, boot));
+      if (event == ConnectionEvent.autoSubmit) return _submit(SubmitReason.connection);
+      if (event == ConnectionEvent.warning) await exams.save(session);
+      _offline = st.ok ? null : st;
+    }
+    // Keep progress on disk so a crash or restart loses at most a few seconds.
+    if (++_ticks % 5 == 0) {
+      session.elapsedMsSaved = session.elapsedMs(mono, boot);
+      await exams.save(session);
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -131,12 +264,26 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) appSwitches++;
+    if (state == AppLifecycleState.paused) {
+      appSwitches++;
+      _recordLeft();
+    }
     // Some phones bring the system bars back after switching apps.
-    if (state == AppLifecycleState.resumed) _enterExamMode();
+    if (state == AppLifecycleState.resumed) {
+      _enterExamMode();
+      ExamFocus.start(); // switch Do Not Disturb back on if it was turned off while away
+    }
     if (state == AppLifecycleState.resumed && appSwitches > 0 && mounted) {
       showToast(context, appSwitches == 1 ? 'You left the test app. This is recorded.' : 'You have left the test app $appSwitches times. This is recorded.');
     }
+  }
+
+  Future<void> _recordLeft() async {
+    if (!session.proctored || submitting) return;
+    final exams = context.read<AppState>().exams;
+    final mono = await device.elapsedRealtimeMs();
+    session.record('left_app', session.serverNowMs(mono, await device.bootCount()));
+    await exams.save(session);
   }
 
   QStatus statusOf(Question x) {
@@ -149,10 +296,11 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
     return QStatus.notVisited;
   }
 
-  Future<void> _persist(String qid) async {
+  /// Answers are saved on the phone straight away (encrypted).
+  Future<void> _persist([String? _]) async {
     setState(() => save = _Save.saving);
     try {
-      await context.read<AppState>().repo.saveAnswer(widget.paper.attemptId, qid, answers[qid] ?? const {});
+      await context.read<AppState>().exams.save(session);
       if (mounted) setState(() => save = _Save.saved);
     } catch (_) {
       if (mounted) setState(() => save = _Save.error);
@@ -184,6 +332,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
       index = i;
       visited.add(q.id);
     });
+    _persist();
   }
 
   void _next() {
@@ -196,7 +345,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
 
   void _markAndNext() {
     setState(() => marked.contains(q.id) ? marked.remove(q.id) : marked.add(q.id));
-    context.read<AppState>().repo.saveMarked(widget.paper.attemptId, {...marked});
+    _persist();
     if (marked.contains(q.id) && index < qs.length - 1) _go(index + 1);
   }
 
@@ -248,25 +397,20 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (ok == true) _submit();
+    if (ok == true) _submit(SubmitReason.student);
   }
 
-  Future<void> _submit({bool auto = false}) async {
+  /// Locks the answers on the phone and leaves the exam (full screen and Do Not Disturb end).
+  /// Sending them to the server happens on its own later, whenever the phone is online.
+  Future<void> _submit(SubmitReason reason) async {
     if (submitting) return;
-    setState(() => submitting = true);
-    if (auto) showToast(context, 'Time is up. Submitting your test…');
     final app = context.read<AppState>();
-    try {
-      final total = widget.paper.test.durationMinutes * 60;
-      final used = DateTime.now().difference(startedAt).inSeconds.clamp(0, total);
-      final res = await app.repo.submitAttempt(widget.paper.attemptId, answers: answers, marked: marked, timeTakenSeconds: used);
-      app.dataChanged();
-      if (mounted) context.pushReplacement('/result/${res.id}');
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => submitting = false);
-      showToast(context, 'Couldn’t submit. Check your connection and try again. Your answers are saved.');
-    }
+    setState(() => submitting = true);
+    final mono = await device.elapsedRealtimeMs();
+    final boot = await device.bootCount();
+    await app.exams.submit(session, reason, monoNowMs: mono, bootNow: boot);
+    app.dataChanged();
+    if (mounted) context.pushReplacement('/submitted/${session.testId}?reason=${reason.name}');
   }
 
   Future<void> _leave() async {
@@ -278,8 +422,12 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
       cancel: 'Stay',
     );
     if (ok && mounted) {
-      context.read<AppState>().dataChanged();
-      context.pop();
+      final app = context.read<AppState>();
+      final mono = await device.elapsedRealtimeMs();
+      session.elapsedMsSaved = session.elapsedMs(mono, await device.bootCount());
+      await app.exams.save(session);
+      app.dataChanged();
+      if (mounted) context.pop();
     }
   }
 
@@ -307,6 +455,12 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_offline != null) {
+      return PopScope(
+        canPop: false,
+        child: _OfflineCover(status: _offline!, warnings: session.warnings, remaining: remaining, device: device),
+      );
+    }
     final sections = Subject.values.where((s) => qs.any((x) => x.subject == s)).toList();
     final low = remaining < const Duration(minutes: 5);
     final last = index == qs.length - 1;
@@ -339,7 +493,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.paper.test.title,
+                            session.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
@@ -430,7 +584,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
                           const Spacer(),
                           if (q.multi) const Pill('Multiple correct', tone: Tone.amber) else const Pill('Single correct', tone: Tone.grey),
                           const SizedBox(width: 6),
-                          Pill('+${fmtMarks(widget.paper.test.marksCorrect)} / ${fmtMarks(widget.paper.test.marksWrong)}', tone: Tone.grey),
+                          Pill('+${fmtMarks(session.marksCorrect)} / ${fmtMarks(session.marksWrong)}', tone: Tone.grey),
                         ],
                       ),
                       if (marked.contains(q.id))
@@ -651,6 +805,69 @@ class _PaletteSheet extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(onPressed: onSubmit, child: const Text('Submit test')),
         ],
+      ),
+    );
+  }
+}
+
+/// Covers the exam while the phone is online. The timer keeps running underneath. Each time
+/// counts as a warning; after the last one, going online again submits the test.
+class _OfflineCover extends StatelessWidget {
+  const _OfflineCover({required this.status, required this.warnings, required this.remaining, required this.device});
+  final OfflineStatus status;
+  final int warnings;
+  final Duration remaining;
+  final DeviceGuard device;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = warnings >= maxConnectionWarnings;
+    return Scaffold(
+      backgroundColor: BrandColors.brand900,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                const Icon(Icons.timer_outlined, color: BrandColors.brand200, size: 18),
+                const SizedBox(width: 6),
+                Text(clock(remaining), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: last ? BrandColors.qNotAnswered : Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                  child: Text('Warning $warnings of $maxConnectionWarnings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                ),
+              ]),
+              const Spacer(),
+              const Icon(Icons.airplanemode_active_rounded, color: Colors.white, size: 56),
+              const SizedBox(height: 18),
+              Text('Turn airplane mode back on to continue', textAlign: TextAlign.center, style: serif(size: 28, color: Colors.white, height: 1.15)),
+              const SizedBox(height: 10),
+              Text(
+                status.problem ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: BrandColors.brand200, fontSize: 15, height: 1.45),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                last
+                    ? 'This is your last warning. If your phone goes online again, your test is submitted automatically.'
+                    : 'Your timer is still running. The test continues as soon as your phone is offline again.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BrandColors.brand900),
+                onPressed: status.airplane && status.wifi ? device.openWifiSettings : device.openAirplaneSettings,
+                child: Text(status.airplane && status.wifi ? 'Open Wi-Fi settings' : 'Open airplane mode settings'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
