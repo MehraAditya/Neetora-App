@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'data/models.dart';
+import 'screens/analytics/analytics_screen.dart';
+import 'screens/auth/auth_screens.dart';
+import 'screens/auth/splash_screen.dart';
+import 'screens/exam/exam_screen.dart';
+import 'screens/home/dashboard_screen.dart';
+import 'screens/profile/profile_screen.dart';
+import 'screens/practice/practice_screens.dart';
+import 'screens/quick/quick_test_screen.dart';
+import 'screens/quick/quiz_screen.dart';
+import 'screens/results/result_screen.dart';
+import 'screens/results/solutions_screen.dart';
+import 'screens/shell.dart';
+import 'screens/tests/test_instructions_screen.dart';
+import 'screens/tests/tests_screen.dart';
+import 'state/app_state.dart';
+
+const _authPaths = {'/login', '/signup', '/forgot-password'};
+
+GoRouter buildRouter(AppState app) => GoRouter(
+      initialLocation: '/splash',
+      refreshListenable: app.authChanges,
+      redirect: (context, state) {
+        final path = state.matchedLocation;
+        if (!app.ready) return path == '/splash' ? null : '/splash';
+        final user = app.user;
+        if (user == null) return _authPaths.contains(path) || path.startsWith('/legal') ? null : '/login';
+        if (!user.profileComplete) return path == '/complete-profile' || path.startsWith('/legal') ? null : '/complete-profile';
+        if (path == '/splash' || _authPaths.contains(path) || path == '/complete-profile') return '/home';
+        return null;
+      },
+      routes: [
+        GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+        GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+        GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
+        GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+        GoRoute(path: '/complete-profile', builder: (_, _) => const CompleteProfileScreen()),
+        GoRoute(path: '/legal/:doc', builder: (_, s) => LegalScreen(doc: s.pathParameters['doc']!)),
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => AppShell(shell: shell),
+          branches: [
+            StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const DashboardScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/quick', builder: (_, _) => const QuickTestScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/mocks', builder: (_, _) => const TestsScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/practice', builder: (_, _) => const PracticeScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/analytics', builder: (_, _) => const AnalyticsScreen())]),
+          ],
+        ),
+        GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+        GoRoute(path: '/test/:id', builder: (_, s) => TestInstructionsScreen(testId: s.pathParameters['id']!)),
+        GoRoute(
+          path: '/exam/:testId',
+          pageBuilder: (_, s) => MaterialPage(fullscreenDialog: true, child: ExamScreen(testId: s.pathParameters['testId']!)),
+        ),
+        GoRoute(path: '/result/:id', builder: (_, s) => ResultScreen(attemptId: s.pathParameters['id']!)),
+        GoRoute(path: '/result/:id/solutions', builder: (_, s) => SolutionsScreen(attemptId: s.pathParameters['id']!)),
+        GoRoute(
+          path: '/quiz/quick/:subject',
+          builder: (_, s) => QuizScreen(source: QuizSource.quick(Subject.values.byName(s.pathParameters['subject']!))),
+        ),
+        GoRoute(path: '/quiz/curated/:id', builder: (_, s) => QuizScreen(source: QuizSource.curated(s.pathParameters['id']!, s.uri.queryParameters['title'] ?? 'Quiz'))),
+        GoRoute(path: '/chapter/:id', builder: (_, s) => ChapterScreen(chapterId: s.pathParameters['id']!)),
+        GoRoute(path: '/chapter/:id/practice', builder: (_, s) => QuizScreen(source: QuizSource.chapter(s.pathParameters['id']!))),
+      ],
+    );
