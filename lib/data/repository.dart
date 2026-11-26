@@ -101,6 +101,9 @@ const mockLockedMessage = 'This discussion opens after you submit the mock test 
 /// Same wording as the website (src/lib/reserved.ts).
 const reservedMessage = "This question is part of a mock test that's still open. It will be back in practice after the mock closes.";
 
+/// Same wording as the website (src/lib/revision.ts).
+const revisionLockedMessage = 'You can save this question once the mock test result is declared.';
+
 /// The discussion is closed to this student for now (see [mockLockedMessage]).
 class DiscussionLocked extends RepoException {
   const DiscussionLocked() : super(mockLockedMessage);
@@ -150,7 +153,21 @@ abstract class Repository {
   Future<List<Chapter>> chapters(Subject subject);
   Future<Chapter> chapter(String id);
   Future<List<Question>> chapterQuestions(String chapterId);
-  Future<void> recordPractice(String chapterId, {required bool correct});
+  /// Records a practice answer (chapter practice or revision). A correct answer takes the
+  /// question off "My mistakes"; a wrong one adds it.
+  Future<void> recordPractice(String questionId, {required bool correct});
+
+  // Revision
+  /// Ids of every question the student has saved. Loaded once after sign-in and kept in [AppState].
+  Future<Set<String>> savedQuestionIds();
+  /// Throws [RepoException] with [revisionLockedMessage] for a Full-Length Mock's question while
+  /// the mock can still be sat or its result isn't declared.
+  Future<void> setSaved(String questionId, {required bool saved});
+  /// Saved questions, or every question whose latest answer (mock, practice, Quick Test,
+  /// Question of the Day) was wrong or partly right. Mock answers count once results are out.
+  /// Questions of a Full-Length Mock that's still open, upcoming or awaiting its result are left
+  /// out and counted in [RevisionList.hidden].
+  Future<RevisionList> revision(RevisionTab tab);
 
   // Analytics
   Future<Analytics> analytics();

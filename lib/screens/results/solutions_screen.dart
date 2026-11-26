@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/marking.dart';
 import '../../data/models.dart';
+import '../../data/repository.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
@@ -104,7 +105,7 @@ class _SolutionsScreenState extends State<SolutionsScreen> {
                           itemBuilder: (context, i) {
                             final (n, q) = shown[i];
                             final g = gradeResponse(q, r.answers[q.id] ?? const {}, scheme);
-                            return _SolutionCard(number: n, q: q, picked: r.answers[q.id] ?? const {}, verdict: g.verdict, marks: g.marks, marked: r.marked.contains(q.id));
+                            return _SolutionCard(number: n, q: q, picked: r.answers[q.id] ?? const {}, verdict: g.verdict, marks: g.marks, marked: r.marked.contains(q.id), canSave: !r.revisionLocked);
                           },
                         ),
                 ),
@@ -125,13 +126,14 @@ class _SolutionsScreenState extends State<SolutionsScreen> {
 }
 
 class _SolutionCard extends StatelessWidget {
-  const _SolutionCard({required this.number, required this.q, required this.picked, required this.verdict, required this.marks, required this.marked});
+  const _SolutionCard({required this.number, required this.q, required this.picked, required this.verdict, required this.marks, required this.marked, required this.canSave});
   final int number;
   final Question q;
   final Set<int> picked;
   final Verdict verdict;
   final double marks;
   final bool marked;
+  final bool canSave;
 
   @override
   Widget build(BuildContext context) {
@@ -170,13 +172,60 @@ class _SolutionCard extends StatelessWidget {
           ),
           if (q.explanation != null) ExplanationBox(text: q.explanation!),
           DiscussionButton(questionId: q.id),
-          Align(alignment: Alignment.centerRight, child: ReportQuestionButton(questionId: q.id)),
+          QuestionActions(questionId: q.id, canSave: canSave),
         ],
       ),
     );
   }
 
   static String _m(double v) => v == v.roundToDouble() ? v.toInt().toString().replaceFirst('-', '−') : v.toString();
+}
+
+/// Save and "Report an error", right-aligned under a question.
+class QuestionActions extends StatelessWidget {
+  const QuestionActions({super.key, required this.questionId, this.canSave = true});
+  final String questionId;
+
+  /// False while a Full-Length Mock still keeps the question out of Revision.
+  final bool canSave;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [if (canSave) SaveQuestionButton(questionId: questionId), ReportQuestionButton(questionId: questionId)],
+      );
+}
+
+/// "Save" toggle that adds a question to Revision, as on the website.
+class SaveQuestionButton extends StatelessWidget {
+  const SaveQuestionButton({super.key, required this.questionId});
+  final String questionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: app.saved,
+      builder: (context, ids, _) {
+        final saved = ids.contains(questionId);
+        return TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: saved ? BrandColors.brand700 : BrandColors.muted),
+          onPressed: () async {
+            try {
+              await app.setSaved(questionId, !saved);
+            } catch (e) {
+              if (context.mounted) {
+                final message = e is RepoException ? e.message : (saved ? 'Couldn’t remove it. Please try again.' : 'Couldn’t save this question. Please try again.');
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+              }
+            }
+          },
+          icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 18),
+          label: Text(saved ? 'Saved' : 'Save'),
+        );
+      },
+    );
+  }
 }
 
 /// "Report an error" link. Turns into "Reported" once sent, as on the website.

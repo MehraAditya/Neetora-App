@@ -155,6 +155,7 @@ class AttemptResult {
     this.candidates,
     this.percentile,
     this.ranked = true,
+    this.revisionLocked = false,
   });
   final String id;
   final String testId;
@@ -180,6 +181,10 @@ class AttemptResult {
   final int? candidates;
   final double? percentile;
   final bool ranked;
+
+  /// The mock still keeps its questions out of Revision (others can still sit it, or the result
+  /// isn't declared): the solutions show no Save button. Same rule as the website.
+  final bool revisionLocked;
 
   int get pct => maxScore == 0 ? 0 : (score * 100 / maxScore).round().clamp(0, 100);
   int get attempted => correct + incorrect + partial;
@@ -388,4 +393,42 @@ class CuratedQuiz {
   final String title;
   final int questionCount;
   final Subject? subject;
+}
+
+// ---- Revision ------------------------------------------------------------------
+
+/// "My mistakes": questions whose latest answer was wrong or partly right. "Saved": bookmarked.
+enum RevisionTab { mistakes, saved }
+
+/// Where a wrong answer was given. Same labels as the website.
+enum AnswerSource {
+  mock('Mock test'),
+  practice('Practice'),
+  quickTest('Quick Test'),
+  qotd('Question of the Day');
+
+  const AnswerSource(this.label);
+  final String label;
+}
+
+class RevisionEntry {
+  const RevisionEntry({required this.question, required this.chapter, required this.at, this.source});
+  final Question question;
+  final String chapter;
+
+  /// When it was saved, or when the wrong answer was given.
+  final DateTime at;
+
+  /// Where the wrong answer was given (mistakes only).
+  final AnswerSource? source;
+}
+
+class RevisionList {
+  const RevisionList({required this.entries, this.hidden = 0});
+
+  /// Newest first.
+  final List<RevisionEntry> entries;
+
+  /// Questions left out while a mock that includes them is still open (see [reservedMessage]).
+  final int hidden;
 }

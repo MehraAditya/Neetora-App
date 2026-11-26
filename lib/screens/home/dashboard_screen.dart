@@ -15,6 +15,8 @@ import '../../widgets/discussion.dart';
 import '../../widgets/mock_row.dart';
 import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
+import '../results/solutions_screen.dart' show QuestionActions;
+import '../revision/revision_screen.dart' show RevisionCard;
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -85,6 +87,9 @@ class DashboardScreen extends StatelessWidget {
               DividedCard(children: [for (final c in d.analytics.weakest.take(4)) _FocusRow(chapter: c)]),
             const SizedBox(height: 12),
             OutlinedButton(onPressed: () => context.go('/practice'), child: const Text('Chapter-wise Practice')),
+            const SizedBox(height: 26),
+            const SectionTitle('Revision'),
+            const RevisionCard(),
           ],
         ),
       );
@@ -310,6 +315,7 @@ class _QotdCardState extends State<_QotdCard> {
             ),
             DiscussionButton(questionId: q.id),
           ],
+          QuestionActions(questionId: q.id),
         ],
       ),
     );

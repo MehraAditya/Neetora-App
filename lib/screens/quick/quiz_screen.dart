@@ -12,7 +12,7 @@ import '../../widgets/discussion.dart';
 import '../../widgets/mock_row.dart';
 import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
-import '../results/solutions_screen.dart' show ReportQuestionButton;
+import '../results/solutions_screen.dart' show QuestionActions;
 
 /// Untimed chapter practice, as on the website: one question at a time, check
 /// it, read the explanation and the discussion, move on. Every answer feeds
@@ -45,9 +45,8 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
           }
           if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator(color: BrandColors.brand700)));
           final (title, questions) = snap.data!;
-          return _Practice(
+          return PracticeRun(
             key: ObjectKey(questions),
-            chapterId: widget.chapterId,
             title: title,
             questions: questions,
             onAgain: () => setState(() => _load = _fetch()),
@@ -56,18 +55,22 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
       );
 }
 
-class _Practice extends StatefulWidget {
-  const _Practice({super.key, required this.chapterId, required this.title, required this.questions, required this.onAgain});
-  final String chapterId;
+/// One practice run over [questions]: chapter practice, or revision of saved questions and mistakes.
+class PracticeRun extends StatefulWidget {
+  const PracticeRun({super.key, required this.title, required this.questions, required this.onAgain, this.againLabel = 'Practise again', this.metaFor});
   final String title;
   final List<Question> questions;
   final VoidCallback onAgain;
+  final String againLabel;
+
+  /// Text after "Question n of N ·" (the subject by default).
+  final String Function(Question q)? metaFor;
 
   @override
-  State<_Practice> createState() => _PracticeState();
+  State<PracticeRun> createState() => _PracticeRunState();
 }
 
-class _PracticeState extends State<_Practice> {
+class _PracticeRunState extends State<PracticeRun> {
   int index = 0;
   Set<int> picked = {};
   ({Verdict verdict, double marks})? result;
@@ -95,7 +98,7 @@ class _PracticeState extends State<_Practice> {
       verdicts[q.id] = g.verdict;
     });
     final app = context.read<AppState>();
-    app.repo.recordPractice(widget.chapterId, correct: g.verdict == Verdict.correct).then((_) => app.dataChanged());
+    app.repo.recordPractice(q.id, correct: g.verdict == Verdict.correct).then((_) => app.dataChanged(), onError: (_) {});
   }
 
   void _next() {
@@ -141,7 +144,7 @@ class _PracticeState extends State<_Practice> {
         key: ValueKey(index),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          QuestionMeta(label: 'Question ${index + 1} of ${qs.length} · ${q.subject.label}'),
+          QuestionMeta(label: 'Question ${index + 1} of ${qs.length} · ${widget.metaFor?.call(q) ?? q.subject.label}'),
           QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 16.5, height: 1.55, fontWeight: FontWeight.w500, color: BrandColors.ink)),
           const SizedBox(height: 18),
           if (q.multi && result == null) const MultiHint(),
@@ -157,7 +160,7 @@ class _PracticeState extends State<_Practice> {
             ExplanationBox(text: q.explanation, correct: result!.verdict == Verdict.correct, verdict: _verdictText),
             DiscussionButton(questionId: q.id),
           ],
-          Align(alignment: Alignment.centerRight, child: ReportQuestionButton(questionId: q.id)),
+          QuestionActions(questionId: q.id),
         ],
       ),
       bottomNavigationBar: Container(
@@ -224,7 +227,7 @@ class _PracticeState extends State<_Practice> {
                 ),
           ]),
           const SizedBox(height: 20),
-          FilledButton(onPressed: widget.onAgain, child: const Text('Practise again')),
+          FilledButton(onPressed: widget.onAgain, child: Text(widget.againLabel)),
           const SizedBox(height: 10),
           OutlinedButton(onPressed: () => context.pop(), child: const Text('Done')),
         ],

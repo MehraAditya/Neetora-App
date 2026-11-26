@@ -30,6 +30,34 @@ class AppState extends ChangeNotifier {
   /// change would reset open pages such as a quiz in progress.
   final authChanges = ValueNotifier<int>(0);
 
+  /// Questions the student has saved for revision. Save buttons listen to this alone, so
+  /// saving a question doesn't reload the screen it's on.
+  final saved = ValueNotifier<Set<String>>(const {});
+
+  Future<void> _loadSaved() async {
+    if (user == null) {
+      saved.value = const {};
+      return;
+    }
+    try {
+      saved.value = await repo.savedQuestionIds();
+    } catch (_) {
+      // Buttons show "Save" until the next sign-in; saving still works.
+    }
+  }
+
+  /// Saves or removes a question. Updates at once and undoes the change if the request fails.
+  Future<void> setSaved(String questionId, bool value) async {
+    final before = saved.value;
+    saved.value = value ? {...before, questionId} : ({...before}..remove(questionId));
+    try {
+      await repo.setSaved(questionId, saved: value);
+    } catch (_) {
+      saved.value = before;
+      rethrow;
+    }
+  }
+
   void _authChanged() {
     authChanges.value++;
     notifyListeners();
@@ -39,12 +67,15 @@ class AppState extends ChangeNotifier {
     // Show the splash for a moment even when the session restores instantly.
     final results = await Future.wait([repo.restoreSession(), Future<void>.delayed(const Duration(milliseconds: 900))]);
     user = results.first as UserProfile?;
+    await _loadSaved();
     ready = true;
     _authChanged();
   }
 
   void setUser(UserProfile? u) {
+    final changed = u?.email != user?.email;
     user = u;
+    if (changed) _loadSaved();
     _authChanged();
   }
 
@@ -56,6 +87,7 @@ class AppState extends ChangeNotifier {
   Future<void> signOut() async {
     await repo.signOut();
     user = null;
+    saved.value = const {};
     _authChanged();
   }
 }

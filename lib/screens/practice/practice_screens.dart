@@ -22,6 +22,17 @@ class _PracticeScreenState extends State<PracticeScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           const PageHeading('Chapter-wise practice', subtitle: 'Untimed practice with instant answers and explanations. Every answer feeds your analytics.'),
+          AppCard(
+            onTap: () => context.push('/revision'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: const Row(children: [
+              Icon(Icons.bookmark_border_rounded, size: 20, color: BrandColors.brand700),
+              SizedBox(width: 10),
+              Expanded(child: Text('Revision: my mistakes and saved questions', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5))),
+              Icon(Icons.chevron_right_rounded, size: 20, color: BrandColors.muted),
+            ]),
+          ),
+          const SizedBox(height: 14),
           SegmentedButton<Subject>(
             showSelectedIcon: false,
             style: SegmentedButton.styleFrom(

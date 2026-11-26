@@ -15,7 +15,7 @@ import '../../widgets/common.dart';
 import '../../widgets/discussion.dart';
 import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
-import '../results/solutions_screen.dart' show ReportQuestionButton;
+import '../results/solutions_screen.dart' show QuestionActions;
 
 /// A Quick Test, as on the website: move freely between questions, skip any,
 /// each answer is checked instantly (+4 / −1) with the solution and the
@@ -253,7 +253,7 @@ class _SessionState extends State<_Session> {
                   ),
                   DiscussionButton(questionId: q.id),
                 ],
-                Align(alignment: Alignment.centerRight, child: ReportQuestionButton(questionId: q.id)),
+                QuestionActions(questionId: q.id),
               ],
             ),
           ),

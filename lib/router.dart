@@ -16,6 +16,7 @@ import 'screens/quick/quick_test_screen.dart';
 import 'screens/quick/quiz_screen.dart';
 import 'screens/results/result_screen.dart';
 import 'screens/results/solutions_screen.dart';
+import 'screens/revision/revision_screen.dart';
 import 'screens/shell.dart';
 import 'screens/tests/test_instructions_screen.dart';
 import 'screens/tests/tests_screen.dart';
@@ -75,5 +76,14 @@ GoRouter buildRouter(AppState app) => GoRouter(
         GoRoute(path: '/quick/:id', builder: (_, s) => QuickSessionScreen(sessionId: s.pathParameters['id'])),
         GoRoute(path: '/chapter/:id', builder: (_, s) => ChapterScreen(chapterId: s.pathParameters['id']!)),
         GoRoute(path: '/chapter/:id/practice', builder: (_, s) => PracticeSessionScreen(chapterId: s.pathParameters['id']!)),
+        // Revision: ?tab=saved for saved questions (My mistakes otherwise); practice also takes ?subject=<slug>.
+        GoRoute(path: '/revision', builder: (_, s) => RevisionScreen(tab: s.uri.queryParameters['tab'] == 'saved' ? RevisionTab.saved : RevisionTab.mistakes)),
+        GoRoute(
+          path: '/revision/practice',
+          builder: (_, s) {
+            final subject = Subject.values.asNameMap()[s.uri.queryParameters['subject']];
+            return RevisionPracticeScreen(tab: s.uri.queryParameters['tab'] == 'saved' ? RevisionTab.saved : RevisionTab.mistakes, subject: subject);
+          },
+        ),
       ],
     );

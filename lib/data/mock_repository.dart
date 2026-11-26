@@ -26,6 +26,10 @@ class MockRepository implements Repository {
   final Map<String, QuickSession> _sessions = {};
   final List<QuickTestRecord> _pastQuick = [];
   final Map<String, List<CommentThread>> _comments = {};
+  /// Saved questions: id → when saved.
+  final Map<String, DateTime> _saved = {};
+  /// The student's latest answer to each question, for "My mistakes".
+  final Map<String, ({DateTime at, bool correct, AnswerSource source})> _latest = {};
   int _streakCurrent = 6;
   bool _activeToday = false;
   int _answersToday = 0;
@@ -38,6 +42,11 @@ class MockRepository implements Repository {
   static const _mocksStillOpen = {'m-demo', 'm-live-02', 'm-03'};
 
   bool _reserved(String questionId) => _mocksStillOpen.any((id) => _mockQuestions[id]?.contains(questionId) ?? false);
+  /// Same rule as the website (mockLocksRevision): a mock keeps its questions out of Revision while
+  /// it can still be sat and until its result is declared.
+  bool _revisionLocked(String questionId) =>
+      _reserved(questionId) ||
+      _mocks.any((m) => const [MockState.pendingResults, MockState.inProgress].contains(m.state) && (_mockQuestions[m.id]?.contains(questionId) ?? false));
   List<Question> get _practicePool => sampleQuestions.where((q) => !_reserved(q.id)).toList();
 
   String _id(String prefix) => '$prefix-${DateTime.now().millisecondsSinceEpoch}-${_ids++}';
@@ -91,6 +100,7 @@ class MockRepository implements Repository {
         rank: 2400 - (skill * 2000).round(),
         candidates: 8412,
       );
+      _noteMockAnswers(_results[id]!);
     }
 
     _mocks = [
@@ -177,6 +187,7 @@ class MockRepository implements Repository {
     bool ranked = true,
     bool lateUpload = false,
     List<String> violations = const [],
+    bool revisionLocked = false,
   }) {
     var score = 0.0, correct = 0, incorrect = 0, partial = 0, unattempted = 0;
     final sections = <SectionScore>[];
@@ -234,7 +245,22 @@ class MockRepository implements Repository {
       ranked: ranked,
       lateUpload: lateUpload,
       violations: violations,
+      revisionLocked: revisionLocked,
     );
+  }
+
+  void _note(String questionId, {required bool correct, required AnswerSource source, DateTime? at}) {
+    final when = at ?? DateTime.now();
+    final prev = _latest[questionId];
+    if (prev == null || !when.isBefore(prev.at)) _latest[questionId] = (at: when, correct: correct, source: source);
+  }
+
+  void _noteMockAnswers(AttemptResult r) {
+    for (final q in r.questions) {
+      final picked = r.answers[q.id];
+      if (picked == null || picked.isEmpty) continue;
+      _note(q.id, correct: q.isCorrect(picked), source: AnswerSource.mock, at: r.date);
+    }
   }
 
   // ---- Auth ------------------------------------------------------------------
@@ -339,6 +365,7 @@ class MockRepository implements Repository {
   @override
   Future<QotdAnswer> answerQotd(Set<int> selected) => _delay(() {
         _touchStreak();
+        _note(_qotd.id, correct: _qotd.isCorrect(selected), source: AnswerSource.qotd);
         return _qotdAnswer = QotdAnswer(selected: selected, isCorrect: _qotd.isCorrect(selected), percentCorrect: 64, answeredBy: 1283);
       });
 
@@ -423,8 +450,10 @@ class MockRepository implements Repository {
           ranked: ranked,
           lateUpload: late,
           violations: [for (final v in sub.violations) v.type],
+          revisionLocked: _mocksStillOpen.contains(t.id),
         );
         _results[sub.attemptId] = res;
+        _noteMockAnswers(res);
         _touchStreak();
         if (!issued.practice) _replaceMock(_withState(t, MockState.results, resultId: sub.attemptId));
         return res;
@@ -495,6 +524,7 @@ class MockRepository implements Repository {
         final v = QuickVerdict(selected: {...picked}, isCorrect: q.isCorrect(picked), correctOption: q.correct, timeSpentSec: timeSpentSec);
         s.verdicts[questionId] = v;
         if (s.allAnswered) s.finishedAt ??= DateTime.now();
+        _note(questionId, correct: v.isCorrect, source: AnswerSource.quickTest);
         _touchStreak();
         return v;
       });
@@ -522,8 +552,11 @@ class MockRepository implements Repository {
       });
 
   @override
-  Future<void> recordPractice(String chapterId, {required bool correct}) => _delay(() {
+  Future<void> recordPractice(String questionId, {required bool correct}) => _delay(() {
+        if (_reserved(questionId)) throw const RepoException(reservedMessage);
         _touchStreak();
+        _note(questionId, correct: correct, source: AnswerSource.practice);
+        final chapterId = sampleQuestions.firstWhere((q) => q.id == questionId).chapterId;
         final i = _chapters.indexWhere((c) => c.id == chapterId);
         final c = _chapters[i];
         _chapters[i] = Chapter(
@@ -534,6 +567,46 @@ class MockRepository implements Repository {
           attempted: c.attempted + 1,
           correct: c.correct + (correct ? 1 : 0),
         );
+      });
+
+  // ---- Revision --------------------------------------------------------------------
+
+  @override
+  Future<Set<String>> savedQuestionIds() => _delay(() => {..._saved.keys});
+
+  @override
+  Future<void> setSaved(String questionId, {required bool saved}) => _delay(() {
+        if (saved) {
+          if (_revisionLocked(questionId)) throw const RepoException(revisionLockedMessage);
+          _saved.putIfAbsent(questionId, DateTime.now);
+        } else {
+          _saved.remove(questionId);
+        }
+      });
+
+  @override
+  Future<RevisionList> revision(RevisionTab tab) => _delay(() {
+        final List<({String id, DateTime at, AnswerSource? source})> raw = switch (tab) {
+          RevisionTab.saved => [for (final e in _saved.entries) (id: e.key, at: e.value, source: null)],
+          RevisionTab.mistakes => [
+              for (final e in _latest.entries)
+                if (!e.value.correct) (id: e.key, at: e.value.at, source: e.value.source),
+            ],
+        }
+          ..sort((a, b) => b.at.compareTo(a.at));
+        var hidden = 0;
+        final entries = <RevisionEntry>[];
+        for (final r in raw) {
+          final q = sampleQuestions.where((q) => q.id == r.id).firstOrNull;
+          if (q == null) continue;
+          if (_revisionLocked(q.id)) {
+            hidden++;
+            continue;
+          }
+          final chapter = _chapters.where((c) => c.id == q.chapterId).firstOrNull?.name ?? '';
+          entries.add(RevisionEntry(question: q, chapter: chapter, at: r.at, source: r.source));
+        }
+        return RevisionList(entries: entries, hidden: hidden);
       });
 
   // ---- Analytics -----------------------------------------------------------------
