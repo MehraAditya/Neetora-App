@@ -358,7 +358,16 @@ class _SessionState extends State<_Session> {
             StatTile(label: 'Avg. per question', value: answered.isEmpty ? '—' : fmtDuration((solving / answered.length).round())),
           ]),
           const SizedBox(height: 20),
-          OutlinedButton(onPressed: () => setState(() => showSummary = false), child: const Text('Review answers')),
+          OutlinedButton(
+            // Review from the start, not from wherever the test ended.
+            onPressed: () => setState(() {
+              showSummary = false;
+              index = 0;
+              picked = {};
+              _shownAt = DateTime.now();
+            }),
+            child: const Text('Review answers'),
+          ),
           const SizedBox(height: 10),
           FilledButton(onPressed: _startAnother, child: Text(s.quizId != null ? 'Take again' : 'New Quick Test')),
           const SizedBox(height: 6),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,10 +23,6 @@ class ExamScreen extends StatefulWidget {
   @override
   State<ExamScreen> createState() => _ExamScreenState();
 }
-
-/// Room left under the exam controls for the navigation bar, which can appear over the
-/// bottom of the screen in full-screen mode (48dp is Android's 3-button bar).
-const _hiddenNavBarGap = 48.0;
 
 /// Full-length tests run in full screen (status and navigation bars hidden)
 /// and locked to portrait. Both are restored when the exam closes.
@@ -470,9 +465,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
               ),
               // Controls
               Container(
-                // Full screen hides the navigation bar, but it slides back over the bottom edge when
-              // the student swipes up. Keep its height free so it never covers these buttons.
-              padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + math.max(MediaQuery.paddingOf(context).bottom, _hiddenNavBarGap)),
+                padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   border: Border(top: BorderSide(color: BrandColors.line)),
