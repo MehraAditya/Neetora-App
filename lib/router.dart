@@ -9,6 +9,7 @@ import 'screens/exam/exam_screen.dart';
 import 'screens/home/dashboard_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/practice/practice_screens.dart';
+import 'screens/quick/quick_session_screen.dart';
 import 'screens/quick/quick_test_screen.dart';
 import 'screens/quick/quiz_screen.dart';
 import 'screens/results/result_screen.dart';
@@ -57,12 +58,16 @@ GoRouter buildRouter(AppState app) => GoRouter(
         ),
         GoRoute(path: '/result/:id', builder: (_, s) => ResultScreen(attemptId: s.pathParameters['id']!)),
         GoRoute(path: '/result/:id/solutions', builder: (_, s) => SolutionsScreen(attemptId: s.pathParameters['id']!)),
+        // New Quick Test: ?subject=<slug> for a random one, ?quiz=<id> for a BYD curated quiz.
         GoRoute(
-          path: '/quiz/quick/:subject',
-          builder: (_, s) => QuizScreen(source: QuizSource.quick(Subject.values.byName(s.pathParameters['subject']!))),
+          path: '/quick/new',
+          builder: (_, s) {
+            final subject = s.uri.queryParameters['subject'];
+            return QuickSessionScreen(subject: subject == null ? null : Subject.values.byName(subject), quizId: s.uri.queryParameters['quiz']);
+          },
         ),
-        GoRoute(path: '/quiz/curated/:id', builder: (_, s) => QuizScreen(source: QuizSource.curated(s.pathParameters['id']!, s.uri.queryParameters['title'] ?? 'Quiz'))),
+        GoRoute(path: '/quick/:id', builder: (_, s) => QuickSessionScreen(sessionId: s.pathParameters['id'])),
         GoRoute(path: '/chapter/:id', builder: (_, s) => ChapterScreen(chapterId: s.pathParameters['id']!)),
-        GoRoute(path: '/chapter/:id/practice', builder: (_, s) => QuizScreen(source: QuizSource.chapter(s.pathParameters['id']!))),
+        GoRoute(path: '/chapter/:id/practice', builder: (_, s) => PracticeSessionScreen(chapterId: s.pathParameters['id']!)),
       ],
     );

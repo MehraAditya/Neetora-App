@@ -12,6 +12,7 @@ import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
 import '../tests/test_instructions_screen.dart' show PaletteCell, QStatus, LegendItem;
 
@@ -93,7 +94,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
   late final Map<String, Set<int>> answers = {
     for (final e in widget.paper.answers.entries) e.key: {...e.value},
   };
-  final Set<String> marked = {};
+  late final Set<String> marked = {...widget.paper.marked};
   final Set<String> visited = {};
   int index = 0;
   _Save save = _Save.idle;
@@ -195,6 +196,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
 
   void _markAndNext() {
     setState(() => marked.contains(q.id) ? marked.remove(q.id) : marked.add(q.id));
+    context.read<AppState>().repo.saveMarked(widget.paper.attemptId, {...marked});
     if (marked.contains(q.id) && index < qs.length - 1) _go(index + 1);
   }
 
@@ -257,7 +259,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
     try {
       final total = widget.paper.test.durationMinutes * 60;
       final used = DateTime.now().difference(startedAt).inSeconds.clamp(0, total);
-      final res = await app.repo.submitAttempt(widget.paper.attemptId, answers: answers, timeTakenSeconds: used);
+      final res = await app.repo.submitAttempt(widget.paper.attemptId, answers: answers, marked: marked, timeTakenSeconds: used);
       app.dataChanged();
       if (mounted) context.pushReplacement('/result/${res.id}');
     } catch (_) {
@@ -284,6 +286,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
   void _openPalette() {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) => _PaletteSheet(
         questions: qs,
@@ -445,7 +448,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
                           ),
                         ),
                       const SizedBox(height: 14),
-                      Text(q.text, style: const TextStyle(fontSize: 16.5, height: 1.55, fontWeight: FontWeight.w500)),
+                      QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 16.5, height: 1.55, fontWeight: FontWeight.w500, color: BrandColors.ink)),
                       const SizedBox(height: 18),
                       if (q.multi) const MultiHint(),
                       for (var i = 0; i < 4; i++)

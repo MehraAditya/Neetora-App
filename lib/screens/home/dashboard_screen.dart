@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/marking.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../state/app_state.dart';
@@ -9,7 +10,9 @@ import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/discussion.dart';
 import '../../widgets/mock_row.dart';
+import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -114,6 +117,21 @@ class _StreakCard extends StatelessWidget {
   const _StreakCard({required this.streak});
   final Streak streak;
 
+  // Same wording as the website's streak card.
+  String get _title => streak.activeToday
+      ? '${streak.current}-day streak!'
+      : streak.current > 0
+          ? 'Keep your streak alive'
+          : streak.longest > 0
+              ? 'Start a new streak today'
+              : 'Start your streak';
+
+  String get _subtitle => streak.activeToday
+      ? '${streak.answersToday} question${streak.answersToday == 1 ? '' : 's'} answered today. Come back tomorrow to make it ${streak.current + 1}.'
+      : streak.current > 0
+          ? '⌛ Answer one question before midnight to keep your ${streak.current}-day streak.'
+          : 'Answer any question — Question of the Day, a Quick Test or practice — to light the flame.';
+
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
@@ -133,12 +151,9 @@ class _StreakCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${streak.current}-day streak', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                Text(_title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 2),
-                Text(
-                  streak.activeToday ? 'Streak kept today. See you tomorrow.' : 'Answer a question today to keep it going.',
-                  style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
-                ),
+                Text(_subtitle, style: const TextStyle(fontSize: 12.5, color: BrandColors.muted, height: 1.35)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -235,7 +250,7 @@ class _QotdCardState extends State<_QotdCard> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(q.text, style: const TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w500)),
+          QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w500, color: BrandColors.ink)),
           const SizedBox(height: 14),
           if (q.multi && a == null) const MultiHint(),
           for (var i = 0; i < 4; i++)
@@ -258,7 +273,11 @@ class _QotdCardState extends State<_QotdCard> {
               ),
             )
           else ...[
-            if (q.explanation != null) ExplanationBox(text: q.explanation!, correct: a.isCorrect),
+            ExplanationBox(
+              text: q.explanation,
+              correct: a.isCorrect,
+              verdict: a.isCorrect ? 'Correct!' : 'Not quite. The answer is ${describeKey(q.correct)}.',
+            ),
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: Text(
@@ -266,6 +285,7 @@ class _QotdCardState extends State<_QotdCard> {
                 style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
               ),
             ),
+            DiscussionButton(questionId: q.id),
           ],
         ],
       ),
@@ -338,7 +358,7 @@ class SubjectStartTile extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: BrandColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push('/quiz/quick/${subject.slug}'),
+          onTap: () => context.push('/quick/new?subject=${subject.slug}'),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
             child: Row(

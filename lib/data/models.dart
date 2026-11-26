@@ -13,18 +13,19 @@ enum Subject {
 }
 
 class UserProfile {
-  const UserProfile({required this.name, required this.email, this.mobile, this.targetYear});
+  const UserProfile({required this.name, required this.email, this.mobile, this.targetYear, this.memberSince});
   final String name;
   final String email;
   final String? mobile;
   final int? targetYear;
+  final DateTime? memberSince;
 
   String get firstName => name.trim().split(' ').first;
   String get initial => name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
   bool get profileComplete => mobile != null && mobile!.isNotEmpty;
 
   UserProfile copyWith({String? name, String? mobile, int? targetYear}) =>
-      UserProfile(name: name ?? this.name, email: email, mobile: mobile ?? this.mobile, targetYear: targetYear ?? this.targetYear);
+      UserProfile(name: name ?? this.name, email: email, mobile: mobile ?? this.mobile, targetYear: targetYear ?? this.targetYear, memberSince: memberSince);
 }
 
 class Chapter {
@@ -48,11 +49,15 @@ class Question {
     required this.options,
     required this.correct,
     this.explanation,
+    this.imageUrl,
   });
   final String id;
   final Subject subject;
   final String chapterId;
+  /// Rich text: <sub>, <sup>, <b>, <i>, <u>, <br>, Match List <table>s and [image:id] figures.
   final String text;
+  /// Optional figure shown under the question text.
+  final String? imageUrl;
   final List<String> options; // always 4: A–D
   final Set<int> correct; // option indexes; more than one for "multiple" questions
   final String? explanation;
@@ -75,6 +80,7 @@ class MockTest {
     required this.state,
     this.marksCorrect = 4,
     this.marksWrong = -1,
+    this.partialMarking = false,
     this.opensAt,
     this.releaseAt,
     this.live = false,
@@ -90,6 +96,7 @@ class MockTest {
   final MockState state;
   final double marksCorrect;
   final double marksWrong;
+  final bool partialMarking;
   final DateTime? opensAt;
   final DateTime? releaseAt;
   final bool live;
@@ -102,14 +109,15 @@ class MockTest {
 }
 
 class SectionScore {
-  const SectionScore({required this.subject, required this.score, required this.maxScore, required this.correct, required this.incorrect, required this.total});
+  const SectionScore({required this.subject, required this.score, required this.maxScore, required this.correct, required this.incorrect, required this.total, this.partial = 0});
   final Subject subject;
   final double score;
   final double maxScore;
   final int correct;
   final int incorrect;
+  final int partial;
   final int total;
-  int get attempted => correct + incorrect;
+  int get attempted => correct + incorrect + partial;
   int get accuracy => attempted == 0 ? 0 : (correct * 100 / attempted).round();
 }
 
@@ -128,6 +136,8 @@ class AttemptResult {
     required this.sections,
     required this.questions,
     required this.answers,
+    this.marked = const {},
+    this.partial = 0,
     this.rank,
     this.candidates,
     this.percentile,
@@ -146,21 +156,26 @@ class AttemptResult {
   final List<SectionScore> sections;
   final List<Question> questions;
   final Map<String, Set<int>> answers;
+  /// Questions the student marked for review.
+  final Set<String> marked;
+  final int partial;
   final int? rank;
   final int? candidates;
   final double? percentile;
   final bool ranked;
 
   int get pct => maxScore == 0 ? 0 : (score * 100 / maxScore).round().clamp(0, 100);
-  int get accuracy => (correct + incorrect) == 0 ? 0 : (correct * 100 / (correct + incorrect)).round();
+  int get attempted => correct + incorrect + partial;
+  int get accuracy => attempted == 0 ? 0 : (correct * 100 / attempted).round();
   double get negativeMarks => incorrect * 1.0;
 }
 
 class Streak {
-  const Streak({required this.current, required this.longest, required this.activeToday, required this.lastSevenDays});
+  const Streak({required this.current, required this.longest, required this.activeToday, required this.lastSevenDays, this.answersToday = 0});
   final int current;
   final int longest;
   final bool activeToday;
+  final int answersToday;
   final List<bool> lastSevenDays; // oldest first, today last
 }
 
@@ -218,14 +233,136 @@ class Analytics {
 }
 
 class QuickTestRecord {
-  const QuickTestRecord({required this.id, required this.title, required this.date, required this.correct, required this.total, this.subject});
+  const QuickTestRecord({required this.id, required this.title, required this.date, required this.correct, required this.total, this.subject, this.quizId, this.answered = 0, this.inProgress = false});
   final String id;
   final String title;
   final Subject? subject;
+  final String? quizId;
   final DateTime date;
   final int correct;
+  final int answered;
   final int total;
+  final bool inProgress;
+
+  int get score => correct * 4 - (answered - correct);
 }
+
+/// A Quick Test being taken or already finished. Questions can be answered in any
+/// order or skipped; each answer is checked straight away.
+class QuickSession {
+  QuickSession({required this.id, required this.title, required this.questions, required this.startedAt, this.subject, this.quizId, Map<String, QuickVerdict>? verdicts, this.finishedAt})
+      : verdicts = verdicts ?? {};
+  final String id;
+  final String title;
+  final Subject? subject;
+  final String? quizId; // set for BYD curated quizzes
+  final List<Question> questions;
+  final DateTime startedAt;
+  final Map<String, QuickVerdict> verdicts;
+  DateTime? finishedAt;
+
+  int get correct => verdicts.values.where((v) => v.isCorrect).length;
+  int get wrong => verdicts.length - correct;
+  int get skipped => questions.length - verdicts.length;
+  double get score => correct * 4.0 - wrong;
+  bool get finished => finishedAt != null;
+  bool get allAnswered => verdicts.length == questions.length;
+}
+
+class QuickVerdict {
+  const QuickVerdict({required this.selected, required this.isCorrect, required this.correctOption, required this.timeSpentSec});
+  final Set<int> selected;
+  final bool isCorrect;
+  final Set<int> correctOption;
+  final int timeSpentSec;
+}
+
+// ---- Discussion ------------------------------------------------------------------
+
+const commentMaxChars = 300;
+const commentMaxImages = 2;
+const deletedCommentText = 'This comment was deleted.';
+
+const commentReportReasons = [
+  ('spam', 'Spam or ads'),
+  ('abusive', 'Abusive or rude'),
+  ('misleading', 'Wrong or misleading'),
+  ('photo', 'Inappropriate photo'),
+  ('other', 'Something else'),
+];
+
+const questionReportReasons = [
+  ('wrong_answer', 'The answer key is wrong'),
+  ('typo', 'Typo or formatting problem'),
+  ('unclear', 'The question is unclear or incomplete'),
+  ('figure', 'Figure or image is missing or wrong'),
+  ('other', 'Something else'),
+];
+
+/// A photo on a comment: a URL from the server, or bytes for one just posted.
+class CommentImage {
+  const CommentImage({this.url, this.bytes});
+  final String? url;
+  final List<int>? bytes;
+}
+
+class CommentView {
+  const CommentView({
+    required this.id,
+    required this.author,
+    required this.body,
+    required this.createdAt,
+    this.images = const [],
+    this.isTeam = false,
+    this.mine = false,
+    this.deleted = false,
+    this.hidden = false,
+    this.reportedByMe = false,
+    this.replyToName,
+  });
+  final String id;
+  final String author; // name only, as on the website
+  final String body;
+  final DateTime createdAt;
+  final List<CommentImage> images;
+  final bool isTeam;
+  final bool mine;
+  final bool deleted;
+  final bool hidden; // auto-hidden after 3 reports; only moderators see it
+  final bool reportedByMe;
+  final String? replyToName;
+
+  CommentView erased() => CommentView(id: id, author: '', body: '', createdAt: createdAt, deleted: true);
+
+  CommentView withReported() => CommentView(
+        id: id,
+        author: author,
+        body: body,
+        createdAt: createdAt,
+        images: images,
+        isTeam: isTeam,
+        mine: mine,
+        deleted: deleted,
+        hidden: hidden,
+        reportedByMe: true,
+        replyToName: replyToName,
+      );
+}
+
+class CommentThread {
+  CommentThread({required this.comment, List<CommentView>? replies}) : replies = replies ?? [];
+  CommentView comment;
+  final List<CommentView> replies;
+}
+
+class CommentsPage {
+  const CommentsPage({required this.threads, required this.total, this.nextCursor, this.canModerate = false});
+  final List<CommentThread> threads;
+  final int total;
+  final String? nextCursor;
+  final bool canModerate;
+}
+
 
 /// A curated quiz published by BYD Education (Admin → Quick Quizzes on the web).
 class CuratedQuiz {

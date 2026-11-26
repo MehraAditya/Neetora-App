@@ -6,6 +6,7 @@ import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
 import '../../widgets/common.dart';
+import 'scorecard.dart';
 
 class ResultScreen extends StatelessWidget {
   const ResultScreen({super.key, required this.attemptId});
@@ -37,12 +38,13 @@ class ResultScreen extends StatelessWidget {
               TileGrid(children: [
                 StatTile(label: 'Correct', value: '${r.correct}', hint: '+${fmtMarks(r.correct * 4.0)} marks'),
                 StatTile(label: 'Incorrect', value: '${r.incorrect}', hint: r.incorrect == 0 ? 'No negative marks' : 'Negative marks −${fmtMarks(r.negativeMarks)}'),
+                if (r.partial > 0) StatTile(label: 'Partly correct', value: '${r.partial}'),
                 StatTile(label: 'Unattempted', value: '${r.unattempted}'),
                 StatTile(label: 'Accuracy', value: '${r.accuracy}%'),
                 StatTile(label: 'Time taken', value: fmtDuration(r.timeTakenSeconds)),
                 StatTile(
                   label: 'Avg. time / question',
-                  value: (r.correct + r.incorrect) == 0 ? '—' : fmtDuration(r.timeTakenSeconds ~/ (r.correct + r.incorrect)),
+                  value: r.attempted == 0 ? '—' : fmtDuration(r.timeTakenSeconds ~/ r.attempted),
                 ),
               ]),
               const SizedBox(height: 24),
@@ -66,7 +68,7 @@ class ResultScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: () => showToast(context, 'Sharing your scorecard arrives with the live app.'),
+                onPressed: () => shareScorecard(context, r),
                 icon: const Icon(Icons.ios_share_rounded, size: 19),
                 label: const Text('Share scorecard'),
               ),
@@ -165,7 +167,7 @@ class _SectionRow extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${s.correct} correct · ${s.incorrect} incorrect · ${s.total - s.attempted} unattempted · ${s.accuracy}% accuracy',
+              '${s.correct} correct${s.partial > 0 ? ' · ${s.partial} partly' : ''} · ${s.incorrect} incorrect · ${s.total - s.attempted} unattempted · ${s.accuracy}% accuracy',
               style: const TextStyle(fontSize: 12, color: BrandColors.muted),
             ),
           ],

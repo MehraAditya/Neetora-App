@@ -32,7 +32,7 @@ class QuickTestScreen extends StatelessWidget {
                 const PageHeading('Quick Test', subtitle: 'Short quizzes where every answer is checked instantly, with the solution right below.'),
                 for (final s in Subject.values) ...[
                   AppCard(
-                    onTap: () => context.push('/quiz/quick/${s.slug}'),
+                    onTap: () => context.push('/quick/new?subject=${s.slug}'),
                     child: Row(
                       children: [
                         _SubjectBadge(subject: s),
@@ -60,13 +60,7 @@ class QuickTestScreen extends StatelessWidget {
                   const SectionTitle('From BYD Education'),
                   DividedCard(children: [
                     for (final c in curated)
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                        title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                        subtitle: Text('${c.questionCount} questions${c.subject != null ? ' · ${c.subject!.label}' : ''}', style: const TextStyle(fontSize: 12.5, color: BrandColors.muted)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: BrandColors.brand700),
-                        onTap: () => context.push(Uri(path: '/quiz/curated/${c.id}', queryParameters: {'title': c.title}).toString()),
-                      ),
+                      _CuratedRow(quiz: c, taken: history.any((h) => h.quizId == c.id && !h.inProgress), inProgress: history.where((h) => h.quizId == c.id && h.inProgress).firstOrNull),
                   ]),
                 ],
                 const SizedBox(height: 22),
@@ -74,31 +68,85 @@ class QuickTestScreen extends StatelessWidget {
                 if (history.isEmpty)
                   const EmptyState(title: 'No Quick Tests yet.', body: 'Pick a subject above to take your first one.')
                 else
-                  DividedCard(children: [
-                    for (final h in history)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(h.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  Text(fmtDate(h.date), style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
-                                ],
-                              ),
-                            ),
-                            Text('${h.correct}/${h.total}', style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.brand900)),
-                          ],
-                        ),
-                      ),
-                  ]),
+                  DividedCard(children: [for (final h in history) _HistoryRow(record: h)]),
               ],
             ),
           );
         },
       );
+}
+
+class _CuratedRow extends StatelessWidget {
+  const _CuratedRow({required this.quiz, required this.taken, this.inProgress});
+  final CuratedQuiz quiz;
+  final bool taken;
+  final QuickTestRecord? inProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = inProgress != null ? 'Continue' : (taken ? 'Take again' : 'Start quiz');
+    void open() => inProgress != null ? context.push('/quick/${inProgress!.id}') : context.push('/quick/new?quiz=${quiz.id}');
+    return InkWell(
+      onTap: open,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(quiz.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text('Quick quiz · ${quiz.questionCount} questions${quiz.subject != null ? ' · ${quiz.subject!.label}' : ''}',
+                  style: const TextStyle(fontSize: 12.5, color: BrandColors.muted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: BrandColors.brand700, fontSize: 13.5)),
+          const Icon(Icons.chevron_right_rounded, color: BrandColors.brand700),
+        ]),
+      ),
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.record});
+  final QuickTestRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = record;
+    // Past seeded records have no session to open; sessions from this run do.
+    final canOpen = !h.id.startsWith('qt-');
+    return InkWell(
+      onTap: canOpen ? () => context.push('/quick/${h.id}') : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Flexible(child: Text(h.title, style: const TextStyle(fontWeight: FontWeight.w600))),
+                    if (h.inProgress) ...[const SizedBox(width: 8), const Pill('In progress', tone: Tone.amber)],
+                  ]),
+                  Text(fmtDate(h.date), style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
+                ],
+              ),
+            ),
+            if (h.inProgress)
+              const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.brand700))
+            else
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${h.score}/${h.total * 4}', style: const TextStyle(fontWeight: FontWeight.w800, color: BrandColors.brand900)),
+                Text('${h.correct}/${h.total} correct', style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
+              ]),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SubjectBadge extends StatelessWidget {

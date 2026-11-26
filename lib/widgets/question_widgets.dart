@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../theme/colors.dart';
+import 'qtext.dart';
 
 enum OptionLook { idle, selected, correct, wrong, missed }
 
@@ -56,7 +57,7 @@ class OptionTile extends StatelessWidget {
                   child: Text(optionLetters[index], style: TextStyle(fontWeight: FontWeight.w800, color: badgeFg, fontSize: 13.5)),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.4))),
+                Expanded(child: QText(text, style: const TextStyle(fontSize: 15, height: 1.4, color: BrandColors.ink))),
                 if (trailing != null) ...[const SizedBox(width: 8), trailing],
               ],
             ),
@@ -86,30 +87,39 @@ class MultiHint extends StatelessWidget {
 }
 
 class ExplanationBox extends StatelessWidget {
-  const ExplanationBox({super.key, required this.text, this.correct});
-  final String text;
+  const ExplanationBox({super.key, required this.text, this.correct, this.verdict, this.heading = 'Explanation'});
+  final String? text;
   final bool? correct;
+  /// Line above the explanation, e.g. "Correct! +4" or "Not quite. The answer is B."
+  final String? verdict;
+  final String heading;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: BrandColors.cream50, borderRadius: BorderRadius.circular(14), border: Border.all(color: BrandColors.line)),
+        decoration: BoxDecoration(
+          color: correct == null ? BrandColors.cream50 : (correct! ? BrandColors.correctBg : BrandColors.wrongBg),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: correct == null ? BrandColors.line : (correct! ? const Color(0xFFBFE3CB) : const Color(0xFFF5C6C6))),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (correct != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: EdgeInsets.only(bottom: text == null ? 0 : 8),
                 child: Text(
-                  correct! ? 'Correct' : 'Not quite',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: correct! ? BrandColors.correct : BrandColors.wrong, fontSize: 14),
+                  verdict ?? (correct! ? 'Correct!' : 'Not quite.'),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: correct! ? BrandColors.correct : BrandColors.wrong, fontSize: 14.5),
                 ),
               ),
-            const Text('Explanation', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BrandColors.brand800)),
-            const SizedBox(height: 4),
-            Text(text, style: const TextStyle(height: 1.5, fontSize: 14.5)),
+            if (text != null) ...[
+              Text(heading, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BrandColors.brand800)),
+              const SizedBox(height: 4),
+              QText(text!, style: const TextStyle(height: 1.5, fontSize: 14.5, color: BrandColors.ink)),
+            ],
           ],
         ),
       );

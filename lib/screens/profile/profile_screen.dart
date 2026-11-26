@@ -6,6 +6,7 @@ import '../../data/repository.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
+import '../../util/format.dart';
 import '../../widgets/common.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -34,6 +35,7 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(u.email, style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
                       if (u.mobile != null) Text('+91 ${u.mobile}', style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+                      if (u.memberSince != null) Text('Member since ${fmtDate(u.memberSince!)}', style: const TextStyle(color: BrandColors.muted, fontSize: 12.5)),
                     ],
                   ),
                 ),

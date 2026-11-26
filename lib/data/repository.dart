@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'models.dart';
 
 const quickTestSize = 15;
@@ -27,12 +29,13 @@ class DashboardData {
 }
 
 class ExamPaper {
-  const ExamPaper({required this.attemptId, required this.test, required this.questions, required this.endsAt, this.answers = const {}});
+  const ExamPaper({required this.attemptId, required this.test, required this.questions, required this.endsAt, this.answers = const {}, this.marked = const {}});
   final String attemptId;
   final MockTest test;
   final List<Question> questions;
   final DateTime endsAt;
   final Map<String, Set<int>> answers;
+  final Set<String> marked;
 }
 
 class AuthException implements Exception {
@@ -40,6 +43,26 @@ class AuthException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+/// A failed request with a message that can be shown to the student as is.
+class RepoException implements Exception {
+  const RepoException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Shown while a Full-Length Mock the student still has to sit (open or upcoming, not yet
+/// submitted) contains the question. Same wording as the website; doesn't name the mock.
+const mockLockedMessage = 'This discussion opens after you submit the mock test that includes this question.';
+
+/// Same wording as the website (src/lib/reserved.ts).
+const reservedMessage = "This question is part of a mock test that's still open. It will be back in practice after the mock closes.";
+
+/// The discussion is closed to this student for now (see [mockLockedMessage]).
+class DiscussionLocked extends RepoException {
+  const DiscussionLocked() : super(mockLockedMessage);
 }
 
 /// Everything the app needs from the server. The UI only talks to this
@@ -68,15 +91,20 @@ abstract class Repository {
   Future<MockTest> mockTest(String id);
   Future<ExamPaper> startAttempt(String testId);
   Future<void> saveAnswer(String attemptId, String questionId, Set<int> selected);
-  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required int timeTakenSeconds});
+  Future<void> saveMarked(String attemptId, Set<String> marked);
+  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required Set<String> marked, required int timeTakenSeconds});
   Future<AttemptResult> result(String attemptId);
 
-  // Quick tests and practice
-  Future<List<Question>> quickTest(Subject subject);
+  // Quick tests
   Future<List<CuratedQuiz>> curatedQuizzes();
-  Future<List<Question>> curatedQuiz(String id);
-  Future<void> recordQuiz({required String title, Subject? subject, required int correct, required int total});
   Future<List<QuickTestRecord>> quickTestHistory();
+  /// Starts a random subject test, or a BYD curated quiz when [quizId] is given.
+  Future<QuickSession> startQuickTest({Subject? subject, String? quizId});
+  Future<QuickSession> quickSession(String id);
+  Future<QuickVerdict> answerQuick(String sessionId, String questionId, Set<int> picked, int timeSpentSec);
+  Future<void> finishQuick(String sessionId);
+
+  // Chapter practice
   Future<List<Chapter>> chapters(Subject subject);
   Future<Chapter> chapter(String id);
   Future<List<Question>> chapterQuestions(String chapterId);
@@ -85,6 +113,13 @@ abstract class Repository {
   // Analytics
   Future<Analytics> analytics();
 
-  // Community
-  Future<void> reportQuestion(String questionId, String reason);
+  // Reports and discussion
+  Future<void> reportQuestion(String questionId, {required String reason, String message = ''});
+  /// Throws [DiscussionLocked] while a mock containing the question is running, open or
+  /// upcoming and the student hasn't submitted it, so answers can't leak to anyone still to sit it.
+  Future<CommentsPage> comments(String questionId, {String? cursor});
+  /// Posts a comment, or a reply when [replyToId] is set. Returns the comment and the thread it joined (null for a new thread).
+  Future<(CommentView, String?)> postComment(String questionId, {required String body, List<Uint8List> images = const [], String? replyToId});
+  Future<void> deleteComment(String commentId);
+  Future<void> reportComment(String commentId, String reason);
 }

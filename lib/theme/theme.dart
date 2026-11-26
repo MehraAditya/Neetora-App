@@ -125,7 +125,7 @@ ThemeData buildTheme() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       backgroundColor: Colors.white,
       selectedColor: BrandColors.brand700,
-      labelStyle: GoogleFonts.figtree(fontSize: 13, fontWeight: FontWeight.w600),
+      labelStyle: GoogleFonts.figtree(fontSize: 13, fontWeight: FontWeight.w600, color: BrandColors.ink),
     ),
   );
 }

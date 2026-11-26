@@ -1,7 +1,10 @@
 import 'dart:math';
+import 'dart:typed_data';
 
+import 'marking.dart';
 import 'models.dart';
 import 'repository.dart';
+import 'sample_comments.dart';
 import 'sample_questions.dart';
 
 /// In-memory stand-in for the BYD Prep API. Holds sample data so every screen
@@ -21,14 +24,34 @@ class MockRepository implements Repository {
   late List<MockTest> _mocks;
   final Map<String, AttemptResult> _results = {};
   final Map<String, ExamPaper> _attempts = {};
-  final List<QuickTestRecord> _quick = [];
+  final Map<String, QuickSession> _sessions = {};
+  final List<QuickTestRecord> _pastQuick = [];
+  final Map<String, List<CommentThread>> _comments = {};
   int _streakCurrent = 6;
   bool _activeToday = false;
+  int _answersToday = 0;
+  int _ids = 0;
+
+  // "BYD Mock Test 01" has its own 8 questions (2 per subject). While a mock can still be sat
+  // (open or upcoming) its questions are "reserved": kept out of Practice, Quick Tests and the
+  // Question of the Day, and not checkable outside the exam, as on the website.
+  static final List<Question> _demoPaper = [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s).take(2)];
+  static const _mocksStillOpen = {'m-demo', 'm-live-02', 'm-03'};
+
+  bool _reserved(String questionId) => _mocksStillOpen.any((id) => _mockQuestions[id]?.contains(questionId) ?? false);
+  List<Question> get _practicePool => sampleQuestions.where((q) => !_reserved(q.id)).toList();
+
+  String _id(String prefix) => '$prefix-${DateTime.now().millisecondsSinceEpoch}-${_ids++}';
 
   Future<T> _delay<T>(T Function() fn) async {
     await Future<void>.delayed(latency);
     return fn();
   }
+
+  Map<Subject, int> _sectionsOf(List<Question> qs) => {
+        for (final s in Subject.values)
+          if (qs.any((q) => q.subject == s)) s: qs.where((q) => q.subject == s).length,
+      };
 
   void _seed() {
     _chapters = [...sampleChapters];
@@ -43,11 +66,15 @@ class MockRepository implements Repository {
     ];
     for (final (id, title, daysAgo, skill) in history) {
       final answers = <String, Set<int>>{};
+      final marked = <String>{};
       for (final q in sampleQuestions) {
         final r = _rand.nextDouble();
+        if (_rand.nextDouble() < 0.12) marked.add(q.id);
         if (r < 0.12) continue; // left unanswered
         if (r < 0.12 + skill) {
           answers[q.id] = {...q.correct};
+        } else if (q.multi && r < 0.12 + skill + 0.1) {
+          answers[q.id] = {q.correct.first}; // one of two correct options: partly correct
         } else {
           answers[q.id] = {(q.correct.first + 1) % 4};
         }
@@ -59,6 +86,8 @@ class MockRepository implements Repository {
         date: now.subtract(Duration(days: daysAgo)),
         questions: sampleQuestions,
         answers: answers,
+        marked: marked,
+        scheme: const MarkingScheme(partialMarking: true),
         seconds: 1500 + _rand.nextInt(600),
         rank: 2400 - (skill * 2000).round(),
         candidates: 8412,
@@ -70,9 +99,10 @@ class MockRepository implements Repository {
         id: 'm-demo',
         title: 'BYD Mock Test 01',
         durationMinutes: 40,
-        questionCount: sampleQuestions.length,
+        questionCount: _demoPaper.length,
         state: MockState.open,
-        sections: {for (final s in Subject.values) s: sampleQuestions.where((q) => q.subject == s).length},
+        partialMarking: true,
+        sections: _sectionsOf(_demoPaper),
       ),
       MockTest(
         id: 'm-live-02',
@@ -108,8 +138,9 @@ class MockRepository implements Repository {
         durationMinutes: 40,
         questionCount: sampleQuestions.length,
         state: MockState.results,
+        partialMarking: true,
         resultId: 'r-1',
-        sections: {for (final s in Subject.values) s: 8},
+        sections: _sectionsOf(sampleQuestions),
       ),
       const MockTest(
         id: 'm-phy-01',
@@ -121,10 +152,14 @@ class MockRepository implements Repository {
       ),
     ];
 
-    _quick.addAll([
-      QuickTestRecord(id: 'qt-1', title: 'Botany', subject: Subject.botany, date: now.subtract(const Duration(days: 1)), correct: 11, total: 15),
-      QuickTestRecord(id: 'qt-2', title: 'Chemistry', subject: Subject.chemistry, date: now.subtract(const Duration(days: 3)), correct: 8, total: 15),
+    _pastQuick.addAll([
+      QuickTestRecord(id: 'qt-1', title: 'Botany', subject: Subject.botany, date: now.subtract(const Duration(days: 1)), correct: 11, answered: 14, total: 15),
+      QuickTestRecord(id: 'qt-2', title: 'Chemistry', subject: Subject.chemistry, date: now.subtract(const Duration(days: 3)), correct: 8, answered: 15, total: 15),
     ]);
+
+    for (final q in sampleQuestions) {
+      _comments[q.id] = seedComments(q.id, now);
+    }
   }
 
   AttemptResult _grade({
@@ -135,32 +170,45 @@ class MockRepository implements Repository {
     required List<Question> questions,
     required Map<String, Set<int>> answers,
     required int seconds,
+    Set<String> marked = const {},
+    MarkingScheme scheme = neetScheme,
     int? rank,
     int? candidates,
     bool ranked = true,
   }) {
-    var score = 0.0, correct = 0, incorrect = 0, unattempted = 0;
+    var score = 0.0, correct = 0, incorrect = 0, partial = 0, unattempted = 0;
     final sections = <SectionScore>[];
     for (final s in Subject.values) {
       final qs = questions.where((q) => q.subject == s).toList();
       if (qs.isEmpty) continue;
-      var sScore = 0.0, sCorrect = 0, sWrong = 0;
+      var sScore = 0.0, sCorrect = 0, sWrong = 0, sPartial = 0;
       for (final q in qs) {
-        final picked = answers[q.id] ?? const <int>{};
-        if (picked.isEmpty) {
-          unattempted++;
-        } else if (q.isCorrect(picked)) {
-          sScore += 4;
-          sCorrect++;
-        } else {
-          sScore -= 1;
-          sWrong++;
+        final g = gradeResponse(q, answers[q.id] ?? const <int>{}, scheme);
+        sScore += g.marks;
+        switch (g.verdict) {
+          case Verdict.correct:
+            sCorrect++;
+          case Verdict.partial:
+            sPartial++;
+          case Verdict.wrong:
+            sWrong++;
+          case Verdict.unattempted:
+            unattempted++;
         }
       }
       score += sScore;
       correct += sCorrect;
       incorrect += sWrong;
-      sections.add(SectionScore(subject: s, score: sScore, maxScore: qs.length * 4.0, correct: sCorrect, incorrect: sWrong, total: qs.length));
+      partial += sPartial;
+      sections.add(SectionScore(
+        subject: s,
+        score: sScore,
+        maxScore: qs.length * scheme.marksCorrect,
+        correct: sCorrect,
+        incorrect: sWrong,
+        partial: sPartial,
+        total: qs.length,
+      ));
     }
     return AttemptResult(
       id: id,
@@ -168,14 +216,16 @@ class MockRepository implements Repository {
       title: title,
       date: date,
       score: score,
-      maxScore: questions.length * 4.0,
+      maxScore: questions.length * scheme.marksCorrect,
       correct: correct,
       incorrect: incorrect,
+      partial: partial,
       unattempted: unattempted,
       timeTakenSeconds: seconds,
       sections: sections,
       questions: questions,
       answers: answers,
+      marked: marked,
       rank: rank,
       candidates: candidates,
       percentile: (rank != null && candidates != null) ? ((candidates - rank) * 100 / candidates) : null,
@@ -188,6 +238,8 @@ class MockRepository implements Repository {
   @override
   Future<UserProfile?> restoreSession() => _delay(() => _user);
 
+  DateTime get _joined => DateTime.now().subtract(const Duration(days: 41));
+
   @override
   Future<UserProfile> signIn({required String email, required String password}) => _delay(() {
         if (password.length < 8) throw const AuthException('Incorrect email or password.');
@@ -197,15 +249,16 @@ class MockRepository implements Repository {
           email: email,
           mobile: '9876543210',
           targetYear: 2027,
+          memberSince: _joined,
         );
       });
 
   @override
-  Future<UserProfile> signInWithGoogle() => _delay(() => _user = const UserProfile(name: 'Ananya Sharma', email: 'ananya@example.com'));
+  Future<UserProfile> signInWithGoogle() => _delay(() => _user = UserProfile(name: 'Ananya Sharma', email: 'ananya@example.com', memberSince: _joined));
 
   @override
   Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear}) =>
-      _delay(() => _user = UserProfile(name: name, email: email, mobile: mobile, targetYear: targetYear));
+      _delay(() => _user = UserProfile(name: name, email: email, mobile: mobile, targetYear: targetYear, memberSince: DateTime.now()));
 
   @override
   Future<void> sendPasswordReset(String email) => _delay(() {});
@@ -231,11 +284,14 @@ class MockRepository implements Repository {
 
   // ---- Home ------------------------------------------------------------------
 
-  Question get _qotd => sampleQuestions[DateTime.now().difference(DateTime(2026)).inDays % sampleQuestions.length];
+  Question get _qotd {
+    final pool = _practicePool;
+    return pool[DateTime.now().difference(DateTime(2026)).inDays % pool.length];
+  }
 
   Streak get _streak {
     final days = List<bool>.generate(7, (i) => i < 6 ? i != 0 : _activeToday);
-    return Streak(current: _streakCurrent, longest: max(_streakCurrent, 12), activeToday: _activeToday, lastSevenDays: days);
+    return Streak(current: _streakCurrent, longest: max(_streakCurrent, 12), activeToday: _activeToday, lastSevenDays: days, answersToday: _answersToday);
   }
 
   @override
@@ -243,7 +299,7 @@ class MockRepository implements Repository {
     final a = await analytics();
     return _delay(() {
       final running = _mocks.where((m) => m.state == MockState.inProgress).firstOrNull;
-      final recent = _results.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+      final recent = _results.values.where((r) => r.ranked).toList()..sort((a, b) => b.date.compareTo(a.date));
       return DashboardData(
         user: _user!,
         streak: _streak,
@@ -269,6 +325,7 @@ class MockRepository implements Repository {
   Future<Streak> streak() => _delay(() => _streak);
 
   void _touchStreak() {
+    _answersToday++;
     if (!_activeToday) {
       _activeToday = true;
       _streakCurrent++;
@@ -291,28 +348,38 @@ class MockRepository implements Repository {
 
   void _replaceMock(MockTest m) => _mocks[_mocks.indexWhere((x) => x.id == m.id)] = m;
 
+  MockTest _withState(MockTest t, MockState state, {String? attemptId, String? resultId}) => MockTest(
+        id: t.id,
+        title: t.title,
+        durationMinutes: t.durationMinutes,
+        questionCount: t.questionCount,
+        state: state,
+        marksCorrect: t.marksCorrect,
+        marksWrong: t.marksWrong,
+        partialMarking: t.partialMarking,
+        attemptId: attemptId,
+        resultId: resultId,
+        sections: t.sections,
+      );
+
   @override
   Future<ExamPaper> startAttempt(String testId) => _delay(() {
         final test = _mocks.firstWhere((m) => m.id == testId);
         final existing = test.attemptId == null ? null : _attempts[test.attemptId];
         if (existing != null) return existing;
-        final attemptId = 'a-${DateTime.now().millisecondsSinceEpoch}';
+        final attemptId = _id('a');
         // Sample papers are built from the sample bank, ordered by section as in NEET.
-        final questions = [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s)];
+        final questions = test.id == 'm-demo' ? _demoPaper : [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s)];
         final paper = ExamPaper(
           attemptId: attemptId,
           test: test,
           questions: questions,
           endsAt: DateTime.now().add(Duration(minutes: test.durationMinutes)),
           answers: {},
+          marked: {},
         );
         _attempts[attemptId] = paper;
-        if (test.state != MockState.results) {
-          _replaceMock(MockTest(
-            id: test.id, title: test.title, durationMinutes: test.durationMinutes, questionCount: test.questionCount,
-            state: MockState.inProgress, attemptId: attemptId, sections: test.sections,
-          ));
-        }
+        if (test.state != MockState.results) _replaceMock(_withState(test, MockState.inProgress, attemptId: attemptId));
         return paper;
       });
 
@@ -328,65 +395,115 @@ class MockRepository implements Repository {
       });
 
   @override
-  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required int timeTakenSeconds}) => _delay(() {
+  Future<void> saveMarked(String attemptId, Set<String> marked) => _delay(() {
+        final p = _attempts[attemptId];
+        if (p == null) return;
+        p.marked
+          ..clear()
+          ..addAll(marked);
+      });
+
+  @override
+  Future<AttemptResult> submitAttempt(String attemptId, {required Map<String, Set<int>> answers, required Set<String> marked, required int timeTakenSeconds}) =>
+      _delay(() {
         final paper = _attempts.remove(attemptId)!;
-        final practice = paper.test.state == MockState.results;
+        final t = paper.test;
+        final practice = t.state == MockState.results;
         final res = _grade(
           id: attemptId,
-          testId: paper.test.id,
-          title: paper.test.title,
+          testId: t.id,
+          title: t.title,
           date: DateTime.now(),
           questions: paper.questions,
           answers: answers,
+          marked: marked,
+          scheme: MarkingScheme(marksCorrect: t.marksCorrect, marksWrong: t.marksWrong, partialMarking: t.partialMarking),
           seconds: timeTakenSeconds,
-          rank: practice ? null : 1873,
-          candidates: practice ? null : 8412,
+          rank: practice ? 2104 : 1873,
+          candidates: 8412,
           ranked: !practice,
         );
         _results[attemptId] = res;
         _touchStreak();
-        if (!practice) {
-          final t = paper.test;
-          _replaceMock(MockTest(
-            id: t.id, title: t.title, durationMinutes: t.durationMinutes, questionCount: t.questionCount,
-            state: MockState.results, resultId: attemptId, sections: t.sections,
-          ));
-        }
+        if (!practice) _replaceMock(_withState(t, MockState.results, resultId: attemptId));
         return res;
       });
 
   @override
   Future<AttemptResult> result(String attemptId) => _delay(() => _results[attemptId]!);
 
-  // ---- Quick tests and practice ----------------------------------------------------
+  // ---- Quick tests -------------------------------------------------------------------
 
-  List<Question> _pick(Iterable<Question> from, int n) {
-    final list = from.toList()..shuffle(_rand);
-    return list.take(n).toList();
-  }
-
-  @override
-  Future<List<Question>> quickTest(Subject subject) => _delay(() => _pick(sampleQuestions.where((q) => q.subject == subject), quickTestSize));
+  static const _curated = [
+    CuratedQuiz(id: 'cq-1', title: 'Plant Physiology Revision', questionCount: 7, subject: Subject.botany),
+    CuratedQuiz(id: 'cq-2', title: 'Mixed Bag: One from Each', questionCount: 8),
+  ];
 
   @override
-  Future<List<CuratedQuiz>> curatedQuizzes() => _delay(() => const [
-        CuratedQuiz(id: 'cq-1', title: 'Plant Physiology Revision', questionCount: 7, subject: Subject.botany),
-        CuratedQuiz(id: 'cq-2', title: 'Mixed Bag: One from Each', questionCount: 8),
-      ]);
+  Future<List<CuratedQuiz>> curatedQuizzes() => _delay(() => _curated);
 
   @override
-  Future<List<Question>> curatedQuiz(String id) => _delay(() => id == 'cq-1'
-      ? sampleQuestions.where((q) => const ['b-photo', 'b-growth', 'b-repro', 'b-cell'].contains(q.chapterId)).toList()
-      : [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s).take(2)]);
-
-  @override
-  Future<void> recordQuiz({required String title, Subject? subject, required int correct, required int total}) => _delay(() {
-        _touchStreak();
-        _quick.insert(0, QuickTestRecord(id: 'qt-${_quick.length + 1}', title: title, subject: subject, date: DateTime.now(), correct: correct, total: total));
+  Future<List<QuickTestRecord>> quickTestHistory() => _delay(() {
+        final live = [
+          for (final s in _sessions.values)
+            QuickTestRecord(
+              id: s.id,
+              title: s.title,
+              subject: s.subject,
+              quizId: s.quizId,
+              date: s.startedAt,
+              correct: s.correct,
+              answered: s.verdicts.length,
+              total: s.questions.length,
+              inProgress: !s.finished,
+            ),
+        ]..sort((a, b) => b.date.compareTo(a.date));
+        return [...live, ..._pastQuick];
       });
 
   @override
-  Future<List<QuickTestRecord>> quickTestHistory() => _delay(() => [..._quick]);
+  Future<QuickSession> startQuickTest({Subject? subject, String? quizId}) => _delay(() {
+        final List<Question> questions;
+        final String title;
+        if (quizId != null) {
+          final quiz = _curated.firstWhere((c) => c.id == quizId);
+          title = quiz.title;
+          questions = quizId == 'cq-1'
+              ? _practicePool.where((q) => const ['b-photo', 'b-growth', 'b-repro', 'b-cell'].contains(q.chapterId)).toList()
+              : [for (final s in Subject.values) ..._practicePool.where((q) => q.subject == s).take(2)];
+        } else {
+          title = subject!.label;
+          questions = (_practicePool.where((q) => q.subject == subject).toList()..shuffle(_rand)).take(quickTestSize).toList();
+        }
+        final s = QuickSession(id: _id('qs'), title: title, subject: subject, quizId: quizId, questions: questions, startedAt: DateTime.now());
+        return _sessions[s.id] = s;
+      });
+
+  @override
+  Future<QuickSession> quickSession(String id) => _delay(() {
+        final s = _sessions[id];
+        if (s == null) throw const RepoException('This Quick Test could not be found.');
+        return s;
+      });
+
+  @override
+  Future<QuickVerdict> answerQuick(String sessionId, String questionId, Set<int> picked, int timeSpentSec) => _delay(() {
+        if (_reserved(questionId)) throw const RepoException(reservedMessage);
+        final s = _sessions[sessionId]!;
+        final q = s.questions.firstWhere((x) => x.id == questionId);
+        final v = QuickVerdict(selected: {...picked}, isCorrect: q.isCorrect(picked), correctOption: q.correct, timeSpentSec: timeSpentSec);
+        s.verdicts[questionId] = v;
+        if (s.allAnswered) s.finishedAt ??= DateTime.now();
+        _touchStreak();
+        return v;
+      });
+
+  @override
+  Future<void> finishQuick(String sessionId) => _delay(() {
+        _sessions[sessionId]!.finishedAt ??= DateTime.now();
+      });
+
+  // ---- Chapter practice ------------------------------------------------------------
 
   @override
   Future<List<Chapter>> chapters(Subject subject) => _delay(() => _chapters.where((c) => c.subject == subject).toList());
@@ -397,8 +514,9 @@ class MockRepository implements Repository {
   @override
   Future<List<Question>> chapterQuestions(String chapterId) => _delay(() {
         final ch = _chapters.firstWhere((c) => c.id == chapterId);
-        final own = sampleQuestions.where((q) => q.chapterId == chapterId);
-        final rest = sampleQuestions.where((q) => q.subject == ch.subject && q.chapterId != chapterId);
+        final pool = _practicePool;
+        final own = pool.where((q) => q.chapterId == chapterId);
+        final rest = pool.where((q) => q.subject == ch.subject && q.chapterId != chapterId);
         return [...own, ...rest];
       });
 
@@ -408,8 +526,12 @@ class MockRepository implements Repository {
         final i = _chapters.indexWhere((c) => c.id == chapterId);
         final c = _chapters[i];
         _chapters[i] = Chapter(
-          id: c.id, subject: c.subject, name: c.name, questionCount: c.questionCount,
-          attempted: c.attempted + 1, correct: c.correct + (correct ? 1 : 0),
+          id: c.id,
+          subject: c.subject,
+          name: c.name,
+          questionCount: c.questionCount,
+          attempted: c.attempted + 1,
+          correct: c.correct + (correct ? 1 : 0),
         );
       });
 
@@ -429,12 +551,13 @@ class MockRepository implements Repository {
           subjectAcc[s] = att == 0 ? 0 : (cor * 100 / att).round();
         }
         final best = ranked.isEmpty ? null : ranked.reduce((a, b) => a.pct >= b.pct ? a : b);
+        final quickSolved = _pastQuick.fold<int>(0, (s, q) => s + q.answered) + _sessions.values.fold<int>(0, (s, q) => s + q.verdicts.length);
         return Analytics(
           testsTaken: ranked.length,
           avgScorePct: ranked.isEmpty ? 0 : (ranked.fold<int>(0, (s, r) => s + r.pct) / ranked.length).round(),
           accuracy: totalAttempted == 0 ? 0 : (totalCorrect * 100 / totalAttempted).round(),
-          questionsSolved: totalAttempted + ranked.fold<int>(0, (s, r) => s + r.correct + r.incorrect),
-          quickSolved: _quick.fold<int>(0, (s, q) => s + q.total),
+          questionsSolved: totalAttempted + ranked.fold<int>(0, (s, r) => s + r.attempted) + quickSolved,
+          quickSolved: quickSolved,
           bestScore: best?.score ?? 0,
           bestScoreMax: best?.maxScore ?? 0,
           avgSecondsPerQuestion: 54,
@@ -444,6 +567,101 @@ class MockRepository implements Repository {
         );
       });
 
+  // ---- Reports and discussion -------------------------------------------------------
+
   @override
-  Future<void> reportQuestion(String questionId, String reason) => _delay(() {});
+  Future<void> reportQuestion(String questionId, {required String reason, String message = ''}) => _delay(() {});
+
+  static const _pageSize = 20;
+
+  // Which sample questions each mock contains. The demo papers use the whole sample bank;
+  // the 180-question placeholders have no sample questions behind them.
+  late final Map<String, Set<String>> _mockQuestions = {
+    'm-demo': {for (final q in _demoPaper) q.id},
+    'm-r-1': {for (final q in sampleQuestions) q.id},
+  };
+
+  /// Same rule as the website: closed while any mock containing the question is running,
+  /// open or upcoming and this student hasn't submitted it.
+  bool _discussionLocked(String questionId) => _mocks.any((m) =>
+      const [MockState.open, MockState.upcoming, MockState.inProgress].contains(m.state) && (_mockQuestions[m.id]?.contains(questionId) ?? false));
+
+  @override
+  Future<CommentsPage> comments(String questionId, {String? cursor}) => _delay(() {
+        if (_discussionLocked(questionId)) throw const DiscussionLocked();
+        final all = _comments[questionId] ?? [];
+        final start = cursor == null ? 0 : int.parse(cursor);
+        final page = all.skip(start).take(_pageSize).toList();
+        final next = start + _pageSize < all.length ? '${start + _pageSize}' : null;
+        final total = all.fold<int>(0, (n, t) => n + (t.comment.deleted ? 0 : 1) + t.replies.where((r) => !r.deleted).length);
+        return CommentsPage(threads: page, total: total, nextCursor: next);
+      });
+
+  @override
+  Future<(CommentView, String?)> postComment(String questionId, {required String body, List<Uint8List> images = const [], String? replyToId}) =>
+      _delay(() {
+        if (_discussionLocked(questionId)) throw const DiscussionLocked();
+        final text = body.trim();
+        if (text.isEmpty && images.isEmpty) throw const RepoException('Write something or add a photo.');
+        if (text.length > commentMaxChars) throw const RepoException('Comments can be up to $commentMaxChars characters.');
+        if (images.length > commentMaxImages) throw const RepoException('Up to $commentMaxImages photos per comment.');
+        final threads = _comments.putIfAbsent(questionId, () => []);
+        CommentThread? thread;
+        CommentView? target;
+        if (replyToId != null) {
+          for (final t in threads) {
+            if (t.comment.id == replyToId) {
+              (thread, target) = (t, t.comment);
+            } else {
+              final r = t.replies.where((r) => r.id == replyToId).firstOrNull;
+              if (r != null) (thread, target) = (t, r);
+            }
+          }
+          if (thread == null) throw const RepoException('That comment is no longer available.');
+        }
+        final c = CommentView(
+          id: _id('c'),
+          author: _user?.name ?? 'Student',
+          body: text,
+          createdAt: DateTime.now(),
+          images: [for (final b in images) CommentImage(bytes: b)],
+          mine: true,
+          // Replying to yourself adds to your comment; no "@you" prefix.
+          replyToName: target == null || target.mine ? null : target.author,
+        );
+        if (thread == null) {
+          threads.insert(0, CommentThread(comment: c));
+        } else {
+          thread.replies.add(c);
+        }
+        return (c, thread?.comment.id);
+      });
+
+  @override
+  Future<void> deleteComment(String commentId) => _delay(() {
+        for (final threads in _comments.values) {
+          for (final t in threads) {
+            if (t.comment.id == commentId) {
+              t.comment = t.comment.erased();
+              return;
+            }
+            final i = t.replies.indexWhere((r) => r.id == commentId);
+            if (i >= 0) {
+              t.replies[i] = t.replies[i].erased();
+              return;
+            }
+          }
+        }
+      });
+
+  @override
+  Future<void> reportComment(String commentId, String reason) => _delay(() {
+        for (final threads in _comments.values) {
+          for (final t in threads) {
+            if (t.comment.id == commentId) t.comment = t.comment.withReported();
+            final i = t.replies.indexWhere((r) => r.id == commentId);
+            if (i >= 0) t.replies[i] = t.replies[i].withReported();
+          }
+        }
+      });
 }

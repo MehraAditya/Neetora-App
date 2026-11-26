@@ -92,7 +92,8 @@ class TestInstructionsScreen extends StatelessWidget {
                               'Each correct answer earns +${fmtMarks(t.marksCorrect)}. '
                                   '${t.marksWrong == 0 ? 'There is no negative marking.' : 'Each wrong answer carries ${fmtMarks(t.marksWrong)}.'} '
                                   'An unanswered question scores 0.',
-                              'Some questions have one or more correct options; they are marked on screen. Tick every option you believe is correct.',
+                              'Some questions have one or more correct options, marked on screen. Tick every option you believe is correct. '
+                                  '${t.partialMarking ? 'If you tick only some of the correct options and no wrong one, you earn +1 for each correct option ticked; ticking all of them earns full marks. Ticking any wrong option carries the negative marks.' : 'Only the complete set of correct options earns marks; any other answer carries the negative marks.'}',
                               'Stay in the app during the test. Switching to another app is recorded and reported.',
                               'The timer keeps running if you close the app. The test submits automatically when time is up.',
                               'Answers save as soon as you choose them. Use the question palette to move between questions.',

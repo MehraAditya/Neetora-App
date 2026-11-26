@@ -84,7 +84,7 @@ const sampleQuestions = <Question>[
   // Chemistry
   Question(
     id: 'q9', subject: Subject.chemistry, chapterId: 'c-basic',
-    text: 'The number of moles present in 22 g of CO₂ is',
+    text: 'The number of moles present in 22 g of CO<sub>2</sub> is',
     options: ['0.25', '0.5', '1', '2'], correct: {1},
     explanation: 'Molar mass of CO₂ = 12 + 2 × 16 = 44 g mol⁻¹. Moles = 22/44 = 0.5.',
   ),
@@ -104,7 +104,7 @@ const sampleQuestions = <Question>[
     id: 'q12', subject: Subject.chemistry, chapterId: 'c-eq',
     text: 'The pH of a 0.001 M HCl solution is',
     options: ['1', '2', '3', '11'], correct: {2},
-    explanation: 'HCl is a strong acid, so [H⁺] = 10⁻³ M and pH = −log(10⁻³) = 3.',
+    explanation: 'HCl is a strong acid, so [H<sup>+</sup>] = 10<sup>−3</sup> M and pH = −log(10<sup>−3</sup>) = <b>3</b>.',
   ),
   Question(
     id: 'q13', subject: Subject.chemistry, chapterId: 'c-org',
@@ -180,6 +180,18 @@ const sampleQuestions = <Question>[
     explanation: 'Phloem carries organic food (mainly sucrose) from source to sink; xylem carries water and minerals.',
   ),
   // Zoology
+  Question(
+    id: 'q33', subject: Subject.botany, chapterId: 'b-growth',
+    text: 'Match List I (plant hormone) with List II (effect) and choose the correct option.<br>'
+        '<table><tr><th>List I</th><th>List II</th></tr>'
+        '<tr><td>A. Auxin</td><td>I. Closes stomata during water stress</td></tr>'
+        '<tr><td>B. Gibberellin</td><td>II. Maintains apical dominance</td></tr>'
+        '<tr><td>C. Abscisic acid</td><td>III. Speeds up fruit ripening</td></tr>'
+        '<tr><td>D. Ethylene</td><td>IV. Causes bolting in rosette plants</td></tr></table>',
+    options: ['A-II, B-IV, C-I, D-III', 'A-IV, B-II, C-I, D-III', 'A-II, B-IV, C-III, D-I', 'A-I, B-III, C-II, D-IV'], correct: {0},
+    explanation: 'Auxin from the shoot tip keeps lateral buds dormant (<b>A-II</b>). Gibberellin elongates the stem before flowering (<b>B-IV</b>). '
+        'ABA closes stomata in drought (<b>C-I</b>). Ethylene ripens fruit (<b>D-III</b>).',
+  ),
   Question(
     id: 'q25', subject: Subject.zoology, chapterId: 'z-excr',
     text: 'The structural and functional unit of the kidney is the',
