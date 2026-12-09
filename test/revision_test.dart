@@ -1,8 +1,8 @@
 // Revision: saved questions, and "My mistakes" (latest answer wrong), with the same rules as the website.
-import 'package:byd_prep/data/mock_repository.dart';
-import 'package:byd_prep/data/models.dart';
-import 'package:byd_prep/data/repository.dart';
-import 'package:byd_prep/data/sample_questions.dart';
+import 'package:neetora/data/mock_repository.dart';
+import 'package:neetora/data/models.dart';
+import 'package:neetora/data/repository.dart';
+import 'package:neetora/data/sample_questions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

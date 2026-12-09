@@ -4,17 +4,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Do Not Disturb during full-length mocks (Android). A mock can't start until the student has
-/// allowed BYD Prep to manage Do Not Disturb; it's switched on for the exam and the phone's own
+/// allowed Neetora to manage Do Not Disturb; it's switched on for the exam and the phone's own
 /// mode is put back afterwards. Native side: android/.../MainActivity.kt.
 ///
 /// iPhones don't let apps change Focus or Do Not Disturb, so there it isn't required.
 abstract final class ExamFocus {
-  static const _channel = MethodChannel('byd_prep/exam_focus');
+  static const _channel = MethodChannel('neetora/exam_focus');
 
   /// Whether this phone needs (and supports) the Do Not Disturb step before a mock.
   static bool get required => !kIsWeb && Platform.isAndroid;
 
-  /// Whether the student has allowed BYD Prep to turn on Do Not Disturb.
+  /// Whether the student has allowed Neetora to turn on Do Not Disturb.
   static Future<bool> hasAccess() async {
     if (!required) return true;
     try {
@@ -24,7 +24,7 @@ abstract final class ExamFocus {
     }
   }
 
-  /// Opens the system page where the student switches BYD Prep on.
+  /// Opens the system page where the student switches Neetora on.
   static Future<void> openAccessSettings() async {
     if (required) await _channel.invokeMethod<void>('openAccessSettings');
   }

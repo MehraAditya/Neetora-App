@@ -1,8 +1,8 @@
-import 'package:byd_prep/data/marking.dart';
-import 'package:byd_prep/data/mock_repository.dart';
-import 'package:byd_prep/data/models.dart';
-import 'package:byd_prep/data/repository.dart';
-import 'package:byd_prep/data/sample_questions.dart';
+import 'package:neetora/data/marking.dart';
+import 'package:neetora/data/mock_repository.dart';
+import 'package:neetora/data/models.dart';
+import 'package:neetora/data/repository.dart';
+import 'package:neetora/data/sample_questions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ExamSubmission submission(String attemptId, Map<String, Set<int>> answers, {DateTime? submittedAt}) {
@@ -59,7 +59,7 @@ void main() {
     final repo = MockRepository(latency: Duration.zero);
     await repo.signIn(email: 'asha@example.com', password: 'password123');
     const qid = 'q1';
-    // Locked while "BYD Mock Test 01" (which contains q1) is open and not submitted.
+    // Locked while "Neetora Mock Test 01" (which contains q1) is open and not submitted.
     await expectLater(repo.comments(qid), throwsA(isA<DiscussionLocked>()));
     await expectLater(repo.postComment(qid, body: 'x'), throwsA(isA<DiscussionLocked>()));
     final paper = await repo.downloadPaper('m-demo');

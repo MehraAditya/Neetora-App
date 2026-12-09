@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// BYD Education palette. Mirrors byd-prep/src/app/globals.css so the app and
+/// Neetora palette. Mirrors neetora-web/src/app/globals.css so the app and
 /// the website read as one product.
 abstract final class BrandColors {
   // Maroon scale (700 is the primary button colour)

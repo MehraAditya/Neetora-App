@@ -13,7 +13,7 @@ import '../../util/format.dart';
 import '../../widgets/common.dart';
 import '../../widgets/logo.dart';
 
-/// Shows the scorecard image and shares it as BYD-scorecard.png, like the
+/// Shows the scorecard image and shares it as Neetora-scorecard.png, like the
 /// website's /results/[id]/scorecard.
 Future<void> shareScorecard(BuildContext context, AttemptResult r) => showModalBottomSheet<void>(
       context: context,
@@ -42,9 +42,9 @@ class _ScorecardSheetState extends State<_ScorecardSheet> {
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       final title = widget.result.title;
       await SharePlus.instance.share(ShareParams(
-        files: [XFile.fromData(png!.buffer.asUint8List(), name: 'BYD-scorecard.png', mimeType: 'image/png')],
-        fileNameOverrides: const ['BYD-scorecard.png'],
-        text: 'My result in $title on BYD Education',
+        files: [XFile.fromData(png!.buffer.asUint8List(), name: 'Neetora-scorecard.png', mimeType: 'image/png')],
+        fileNameOverrides: const ['Neetora-scorecard.png'],
+        text: 'My result in $title on Neetora',
         subject: 'My result: $title',
       ));
     } catch (_) {

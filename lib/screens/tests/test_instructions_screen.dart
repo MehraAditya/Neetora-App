@@ -210,7 +210,7 @@ class _InstructionsBody extends StatelessWidget {
                 'Some questions have one or more correct options, marked on screen. Tick every option you believe is correct. '
                     '${t.partialMarking ? 'If you tick only some of the correct options and no wrong one, you earn +1 for each correct option ticked; ticking all of them earns full marks. Ticking any wrong option carries the negative marks.' : 'Only the complete set of correct options earns marks; any other answer carries the negative marks.'}',
                 if (ExamFocus.required)
-                  'Do Not Disturb is required. BYD Prep switches it on for the whole exam and puts your usual setting back when you finish. Alarms still ring.',
+                  'Do Not Disturb is required. Neetora switches it on for the whole exam and puts your usual setting back when you finish. Alarms still ring.',
                 if (DeviceGuard.instance.supported)
                   'Keep airplane mode on, with Wi-Fi and all internet off, until you submit. If your phone goes online, the test pauses '
                       'with a warning and the timer keeps running. After $maxConnectionWarnings warnings, the next time submits your test automatically.',
@@ -324,7 +324,7 @@ class _FooterState extends State<_Footer> with WidgetsBindingObserver {
           n: 1,
           done: focusOk,
           title: 'Do Not Disturb',
-          detail: focusOk ? 'Allowed. It switches on when the exam starts.' : 'Allow BYD Prep to turn it on during the exam.',
+          detail: focusOk ? 'Allowed. It switches on when the exam starts.' : 'Allow Neetora to turn it on during the exam.',
           action: focusOk ? null : ('Allow', ExamFocus.openAccessSettings),
         ),
       if (device.supported)

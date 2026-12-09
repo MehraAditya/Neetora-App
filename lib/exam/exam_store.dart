@@ -54,7 +54,7 @@ class ExamStore {
 /// AES-256-GCM files. Each write goes to a temporary file first and then replaces the old one,
 /// so a crash or a flat battery mid-write never leaves a half-written attempt.
 class EncryptedFileBackend implements StoreBackend {
-  static const _keyName = 'byd_exam_store_key';
+  static const _keyName = 'neetora_exam_store_key';
   final _aes = AesGcm.with256bits();
   final _secure = const FlutterSecureStorage();
   SecretKey? _key;

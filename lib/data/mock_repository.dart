@@ -7,7 +7,7 @@ import 'repository.dart';
 import 'sample_comments.dart';
 import 'sample_questions.dart';
 
-/// In-memory stand-in for the BYD Prep API. Holds sample data so every screen
+/// In-memory stand-in for the Neetora API. Holds sample data so every screen
 /// can be built and tested before the backend exists. State lives only for
 /// the app session.
 class MockRepository implements Repository {
@@ -35,7 +35,7 @@ class MockRepository implements Repository {
   int _answersToday = 0;
   int _ids = 0;
 
-  // "BYD Mock Test 01" has its own 8 questions (2 per subject). While a mock can still be sat
+  // "Neetora Mock Test 01" has its own 8 questions (2 per subject). While a mock can still be sat
   // (open or upcoming) its questions are "reserved": kept out of Practice, Quick Tests and the
   // Question of the Day, and not checkable outside the exam, as on the website.
   static final List<Question> _demoPaper = [for (final s in Subject.values) ...sampleQuestions.where((q) => q.subject == s).take(2)];
@@ -68,7 +68,7 @@ class MockRepository implements Repository {
 
     // Three past results so the trend, recent list and solutions have content.
     final history = [
-      ('r-1', 'BYD Mock Test 00 (Diagnostic)', 34, 0.55),
+      ('r-1', 'Neetora Mock Test 00 (Diagnostic)', 34, 0.55),
       ('r-2', 'Physics + Chemistry Sectional 01', 20, 0.62),
       ('r-3', 'Biology Sectional 01', 12, 0.71),
     ];
@@ -106,7 +106,7 @@ class MockRepository implements Repository {
     _mocks = [
       MockTest(
         id: 'm-demo',
-        title: 'BYD Mock Test 01',
+        title: 'Neetora Mock Test 01',
         durationMinutes: 40,
         questionCount: _demoPaper.length,
         state: MockState.open,
@@ -126,7 +126,7 @@ class MockRepository implements Repository {
       ),
       MockTest(
         id: 'm-03',
-        title: 'BYD Mock Test 03',
+        title: 'Neetora Mock Test 03',
         durationMinutes: 180,
         questionCount: 180,
         state: MockState.upcoming,
@@ -144,7 +144,7 @@ class MockRepository implements Repository {
       ),
       MockTest(
         id: 'm-r-1',
-        title: 'BYD Mock Test 00 (Diagnostic)',
+        title: 'Neetora Mock Test 00 (Diagnostic)',
         durationMinutes: 40,
         questionCount: sampleQuestions.length,
         state: MockState.results,

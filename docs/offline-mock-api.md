@@ -24,7 +24,7 @@ Response:
   "practice": false,
   "liveEndsAt": null,
   "test": {
-    "id": "…", "title": "BYD Mock Test 01", "durationMinutes": 180,
+    "id": "…", "title": "Neetora Mock Test 01", "durationMinutes": 180,
     "marksCorrect": 4, "marksWrong": -1, "partialMarking": false,
     "proctored": true, "closesAt": "2026-12-01T18:30:00.000Z"
   },

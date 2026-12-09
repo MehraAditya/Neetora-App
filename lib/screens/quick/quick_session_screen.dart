@@ -20,7 +20,7 @@ import '../results/solutions_screen.dart' show QuestionActions;
 /// A Quick Test, as on the website: move freely between questions, skip any,
 /// each answer is checked instantly (+4 / −1) with the solution and the
 /// discussion right below. Opens an existing session ([sessionId]) or starts
-/// a new one for a subject or a BYD curated quiz.
+/// a new one for a subject or a Neetora curated quiz.
 class QuickSessionScreen extends StatefulWidget {
   const QuickSessionScreen({super.key, this.sessionId, this.subject, this.quizId});
   final String? sessionId;

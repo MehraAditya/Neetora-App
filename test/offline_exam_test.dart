@@ -1,13 +1,13 @@
 // Offline Full-Length Mocks: paper without answer key, own clock, airplane-mode warnings,
 // silent upload when online, and the 24-hour late rule.
-import 'package:byd_prep/data/mock_repository.dart';
-import 'package:byd_prep/data/models.dart';
-import 'package:byd_prep/data/repository.dart';
-import 'package:byd_prep/data/sample_questions.dart';
-import 'package:byd_prep/exam/exam_store.dart';
-import 'package:byd_prep/exam/offline_exams.dart';
-import 'package:byd_prep/exam/offline_session.dart';
-import 'package:byd_prep/platform/device.dart';
+import 'package:neetora/data/mock_repository.dart';
+import 'package:neetora/data/models.dart';
+import 'package:neetora/data/repository.dart';
+import 'package:neetora/data/sample_questions.dart';
+import 'package:neetora/exam/exam_store.dart';
+import 'package:neetora/exam/offline_exams.dart';
+import 'package:neetora/exam/offline_session.dart';
+import 'package:neetora/platform/device.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A phone we control: time-since-boot, boot count and connection.

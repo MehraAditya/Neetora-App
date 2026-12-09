@@ -42,7 +42,7 @@ List<CommentThread> seedComments(String questionId, DateTime now) {
       final team = j == 0 && (seed + i) % 3 == 0;
       t.replies.add(CommentView(
         id: '$questionId-c$i-r$j',
-        author: team ? 'BYD Education' : _names[(seed + i + j + 1) % _names.length],
+        author: team ? 'Neetora' : _names[(seed + i + j + 1) % _names.length],
         isTeam: team,
         body: team ? _teamReply : _replies[(seed + j) % _replies.length],
         createdAt: now.subtract(Duration(hours: 2 + i * 20 - j)),

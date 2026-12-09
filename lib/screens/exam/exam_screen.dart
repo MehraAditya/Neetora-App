@@ -39,7 +39,7 @@ void _exitExamMode() {
 }
 
 class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
-  /// Null while checking; false until the student allows BYD Prep to turn on Do Not Disturb.
+  /// Null while checking; false until the student allows Neetora to turn on Do Not Disturb.
   bool? _focusReady;
   bool _checking = false;
   OfflineSession? _session;
@@ -140,13 +140,13 @@ class _FocusGate extends StatelessWidget {
                 const SizedBox(height: 10),
                 const Text(
                   'Mock tests run with Do Not Disturb on, so notifications and calls can’t interrupt you. '
-                  'BYD Prep switches it on when the exam starts and back to your usual setting when you finish. Alarms still ring.',
+                  'Neetora switches it on when the exam starts and back to your usual setting when you finish. Alarms still ring.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: BrandColors.muted, height: 1.5, fontSize: 14.5),
                 ),
                 const SizedBox(height: 18),
                 const _Step(n: 1, text: 'Tap the button below.'),
-                const _Step(n: 2, text: 'Find BYD Prep in the list and switch it on.'),
+                const _Step(n: 2, text: 'Find Neetora in the list and switch it on.'),
                 const _Step(n: 3, text: 'Come back. The exam starts on its own; the timer hasn’t started yet.'),
                 const Spacer(),
                 FilledButton(onPressed: onAllow, child: const Text('Allow Do Not Disturb')),

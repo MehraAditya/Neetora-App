@@ -47,7 +47,7 @@ abstract class DeviceGuard {
 }
 
 class _AndroidDeviceGuard implements DeviceGuard {
-  static const _channel = MethodChannel('byd_prep/device');
+  static const _channel = MethodChannel('neetora/device');
 
   @override
   bool get supported => true;

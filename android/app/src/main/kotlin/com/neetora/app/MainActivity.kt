@@ -1,4 +1,4 @@
-package com.bydeducation.byd_prep
+package com.neetora.app
 
 import android.app.NotificationManager
 import android.content.Context
@@ -16,11 +16,11 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * Native support for offline Full-Length Mocks:
- *  - Do Not Disturb (channel "byd_prep/exam_focus"): required before a mock. While the exam is
+ *  - Do Not Disturb (channel "neetora/exam_focus"): required before a mock. While the exam is
  *    open, notifications and calls are silenced and their banners and full-screen pop-ups are
  *    hidden. The phone's own Do Not Disturb mode and settings are saved first and put back after
  *    the exam, even if the app was closed mid-exam.
- *  - Device checks (channel "byd_prep/device"): airplane mode, Wi-Fi and internet state, a clock
+ *  - Device checks (channel "neetora/device"): airplane mode, Wi-Fi and internet state, a clock
  *    the student can't change (time since boot), boot count to spot restarts, and blocking
  *    screenshots and screen recording for proctored mocks.
  */
@@ -32,7 +32,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, "byd_prep/exam_focus").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "neetora/exam_focus").setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasAccess" -> result.success(hasAccess())
                 "openAccessSettings" -> {
@@ -48,7 +48,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "byd_prep/device").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "neetora/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "offlineStatus" -> result.success(offlineStatus())
                 "openAirplaneSettings" -> {

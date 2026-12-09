@@ -277,7 +277,7 @@ class QuickSession {
   final String id;
   final String title;
   final Subject? subject;
-  final String? quizId; // set for BYD curated quizzes
+  final String? quizId; // set for Neetora curated quizzes
   final List<Question> questions;
   final DateTime startedAt;
   final Map<String, QuickVerdict> verdicts;
@@ -386,7 +386,7 @@ class CommentsPage {
 }
 
 
-/// A curated quiz published by BYD Education (Admin → Quick Quizzes on the web).
+/// A curated quiz published by Neetora (Admin → Quick Quizzes on the web).
 class CuratedQuiz {
   const CuratedQuiz({required this.id, required this.title, required this.questionCount, this.subject});
   final String id;

@@ -5,7 +5,7 @@ import '../theme/colors.dart';
 import 'photo_viewer.dart';
 
 // Renders question, option and explanation text with the same small set of
-// formatting the website allows (byd-prep/src/lib/rich-text.tsx):
+// formatting the website allows (neetora-web/src/lib/rich-text.tsx):
 //   H<sub>2</sub>O, x<sup>2</sup>, <b>/<strong>, <i>/<em>, <u>, <br>,
 //   Match List <table>s, and [image:<id>] figures.
 // Anything else shows as plain text, as on the website.

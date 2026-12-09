@@ -341,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        _SwitchLink(prompt: 'New to BYD Prep?', action: 'Create a free account', onTap: () => context.go('/signup')),
+        _SwitchLink(prompt: 'New to Neetora?', action: 'Create a free account', onTap: () => context.go('/signup')),
       ],
     );
   }
@@ -634,7 +634,7 @@ class LegalScreen extends StatelessWidget {
         child: EmptyState(
           icon: Icons.description_outlined,
           title: 'Opens from the website',
-          body: 'This page will show the same policy as the BYD Prep website once the domain is live.',
+          body: 'This page will show the same policy as the Neetora website once the domain is live.',
         ),
       ),
     );

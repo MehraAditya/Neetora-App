@@ -65,7 +65,7 @@ GoRouter buildRouter(AppState app) => GoRouter(
         ),
         GoRoute(path: '/result/:id', builder: (_, s) => ResultScreen(attemptId: s.pathParameters['id']!)),
         GoRoute(path: '/result/:id/solutions', builder: (_, s) => SolutionsScreen(attemptId: s.pathParameters['id']!)),
-        // New Quick Test: ?subject=<slug> for a random one, ?quiz=<id> for a BYD curated quiz.
+        // New Quick Test: ?subject=<slug> for a random one, ?quiz=<id> for a Neetora curated quiz.
         GoRoute(
           path: '/quick/new',
           builder: (_, s) {

@@ -57,7 +57,7 @@ class QuickTestScreen extends StatelessWidget {
                 ],
                 if (curated.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const SectionTitle('From BYD Education'),
+                  const SectionTitle('From Neetora'),
                   DividedCard(children: [
                     for (final c in curated)
                       _CuratedRow(quiz: c, taken: history.any((h) => h.quizId == c.id && !h.inProgress), inProgress: history.where((h) => h.quizId == c.id && h.inProgress).firstOrNull),

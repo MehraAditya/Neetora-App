@@ -183,7 +183,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             onChanged: (v) => setState(() => year = v ?? year),
           ),
           const SizedBox(height: 10),
-          const Text('To change your mobile number or email, contact BYD Education support.', style: TextStyle(fontSize: 12.5, color: BrandColors.muted)),
+          const Text('To change your mobile number or email, contact Neetora support.', style: TextStyle(fontSize: 12.5, color: BrandColors.muted)),
           const SizedBox(height: 18),
           FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save changes')),
         ],

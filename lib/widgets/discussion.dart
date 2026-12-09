@@ -398,7 +398,7 @@ class _CommentTileState extends State<_CommentTile> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(c.author, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                    if (c.isTeam) const _Badge('BYD TEAM', bg: BrandColors.brand700, fg: Colors.white),
+                    if (c.isTeam) const _Badge('NEETORA TEAM', bg: BrandColors.brand700, fg: Colors.white),
                     if (c.hidden) const _Badge('HIDDEN', bg: Color(0xFFFDE8E8), fg: Color(0xFFB42318)),
                     Text(timeAgo(c.createdAt), style: const TextStyle(fontSize: 12, color: BrandColors.muted)),
                   ],
@@ -636,7 +636,7 @@ class _ReportPickerState extends State<_ReportPicker> {
               ],
             ),
             const SizedBox(height: 6),
-            const Text('Only the BYD team sees reports. The author isn’t told who reported them.', style: TextStyle(fontSize: 11.5, color: BrandColors.muted)),
+            const Text('Only the Neetora team sees reports. The author isn’t told who reported them.', style: TextStyle(fontSize: 11.5, color: BrandColors.muted)),
             if (error != null) Text(error!, style: const TextStyle(fontSize: 12, color: BrandColors.wrong)),
           ],
         ),

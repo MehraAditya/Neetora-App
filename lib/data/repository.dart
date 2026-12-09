@@ -110,7 +110,7 @@ class DiscussionLocked extends RepoException {
 }
 
 /// Everything the app needs from the server. The UI only talks to this
-/// interface; [MockRepository] backs it until the BYD Prep API is published,
+/// interface; [MockRepository] backs it until the Neetora API is published,
 /// then an ApiRepository (HTTP + Better Auth session token) replaces it.
 abstract class Repository {
   // Auth
@@ -143,7 +143,7 @@ abstract class Repository {
   // Quick tests
   Future<List<CuratedQuiz>> curatedQuizzes();
   Future<List<QuickTestRecord>> quickTestHistory();
-  /// Starts a random subject test, or a BYD curated quiz when [quizId] is given.
+  /// Starts a random subject test, or a Neetora curated quiz when [quizId] is given.
   Future<QuickSession> startQuickTest({Subject? subject, String? quizId});
   Future<QuickSession> quickSession(String id);
   Future<QuickVerdict> answerQuick(String sessionId, String questionId, Set<int> picked, int timeSpentSec);

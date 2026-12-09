@@ -1,7 +1,7 @@
-# BYD Prep — Android app (Flutter)
+# Neetora — Android app (Flutter)
 
-Student app for BYD Prep (NEET UG mock tests). Same brand, copy and flows as the
-website in `../byd-prep`. iOS can be built from the same code later.
+Student app for Neetora (NEET UG mock tests). Same brand, copy and flows as the
+website in `../neetora-web`. iOS can be built from the same code later.
 
 **Status:** UI complete, running on sample data. No backend yet.
 
@@ -22,7 +22,7 @@ flutter run              # debug build with hot reload
 | Sign-in | Login (Google first, then email), Sign up (name, email, mobile, NEET year, password), Forgot password, Complete profile (mobile after Google sign-in) |
 | Home | Greeting, resume banner, streak, Question of the Day, Note of the Day, Quick Test subjects, stats, mocks, recent results, focus areas |
 | Mock Tests | List with live/upcoming countdowns, instructions, **exam** (timer, sections, NTA palette, mark for review, clear, submit summary, back-press guard, app-switch tracking), result, solutions with filters, report an error |
-| Quick Test | Subject quizzes (15 Q), BYD curated quizzes, history; instant check with explanation and summary |
+| Quick Test | Subject quizzes (15 Q), Neetora curated quizzes, history; instant check with explanation and summary |
 | Practice | Chapters by subject with progress, chapter page, untimed practice |
 | Analytics | Stats, score trend chart, accuracy by subject, weakest and strongest chapters |
 | Profile | Edit name / NEET year, change password, terms, privacy, log out, delete account |
@@ -42,6 +42,6 @@ When the domain and API are ready:
 - **Official logo:** replace the SVG in `lib/widgets/logo.dart`, then re-run
   `python tool/make_icons.py android/app/src/main/res` (or use `flutter_launcher_icons`) for `android/app/src/main/res/mipmap-*`
   and `branding/play_store_icon_512.png`.
-- **Package name:** currently `com.bydeducation.byd_prep`. It can't be changed
+- **Package name:** currently `com.neetora.app`. It can't be changed
   after the first Play Store upload, so confirm it (e.g. match the domain) before then.
 - Google sign-in needs an OAuth client for Android (SHA-1 of the release key).

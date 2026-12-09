@@ -1,6 +1,6 @@
 import 'models.dart';
 
-/// Same rules as the website (byd-prep/src/lib/marking.ts):
+/// Same rules as the website (neetora-web/src/lib/marking.ts):
 ///   - nothing ticked                                  → unattempted, 0
 ///   - exactly the correct set                         → full marks
 ///   - some correct options ticked and no wrong one    → partial marking on: +1 per option ticked

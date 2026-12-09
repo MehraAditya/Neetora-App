@@ -26,18 +26,18 @@ void main() {
 
   // Swap MockRepository for the HTTP implementation once the API is live.
   final app = AppState(MockRepository())..init();
-  runApp(BydPrepApp(state: app));
+  runApp(NeetoraApp(state: app));
 }
 
-class BydPrepApp extends StatefulWidget {
-  const BydPrepApp({super.key, required this.state});
+class NeetoraApp extends StatefulWidget {
+  const NeetoraApp({super.key, required this.state});
   final AppState state;
 
   @override
-  State<BydPrepApp> createState() => _BydPrepAppState();
+  State<NeetoraApp> createState() => _NeetoraAppState();
 }
 
-class _BydPrepAppState extends State<BydPrepApp> with WidgetsBindingObserver {
+class _NeetoraAppState extends State<NeetoraApp> with WidgetsBindingObserver {
   late final _router = buildRouter(widget.state);
   Timer? _sync;
 
@@ -66,7 +66,7 @@ class _BydPrepAppState extends State<BydPrepApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
         value: widget.state,
         child: MaterialApp.router(
-          title: 'BYD Prep',
+          title: 'Neetora',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           color: BrandColors.brand700,
