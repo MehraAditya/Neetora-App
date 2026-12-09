@@ -1,5 +1,10 @@
 # Offline Full-Length Mocks: server API
 
+> **Built on 2026-12-10.** The server side now exists and its reference is
+> `neetora-web/docs/app-api.md`, which is the one to follow where the two differ. The addresses
+> are `POST /api/app/v1/mocks/{testId}/paper` and `POST /api/app/v1/attempts/{attemptId}/submission`,
+> and `images` values are `{ mimeType, base64 }`. This file is kept for the design reasoning.
+
 The Android app sits Full-Length Mocks offline: it fetches the paper while online, the
 student sits the exam in airplane mode (Wi-Fi and all internet off, Do Not Disturb on), and
 the answers are sent whenever the phone is next online. This is what the website's API has to
