@@ -116,7 +116,6 @@ abstract class Repository {
   // Auth
   Future<UserProfile?> restoreSession();
   Future<UserProfile> signIn({required String email, required String password});
-  Future<UserProfile> signInWithGoogle();
   Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear});
   Future<void> sendPasswordReset(String email);
   Future<UserProfile> completeProfile({required String mobile, int? targetYear});

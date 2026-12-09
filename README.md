@@ -19,7 +19,7 @@ flutter run              # debug build with hot reload
 
 | Area | Screens |
 | --- | --- |
-| Sign-in | Login (Google first, then email), Sign up (name, email, mobile, NEET year, password), Forgot password, Complete profile (mobile after Google sign-in) |
+| Sign-in | Login (email), Sign up (name, email, mobile, NEET year, password), Forgot password, Complete profile (mobile number) |
 | Home | Greeting, resume banner, streak, Question of the Day, Note of the Day, Quick Test subjects, stats, mocks, recent results, focus areas |
 | Mock Tests | List with live/upcoming countdowns, instructions, **exam** (timer, sections, NTA palette, mark for review, clear, submit summary, back-press guard, app-switch tracking), result, solutions with filters, report an error |
 | Quick Test | Subject quizzes (15 Q), Neetora curated quizzes, history; instant check with explanation and summary |
@@ -44,4 +44,3 @@ When the domain and API are ready:
   and `branding/play_store_icon_512.png`.
 - **Package name:** currently `com.neetora.app`. It can't be changed
   after the first Play Store upload, so confirm it (e.g. match the domain) before then.
-- Google sign-in needs an OAuth client for Android (SHA-1 of the release key).

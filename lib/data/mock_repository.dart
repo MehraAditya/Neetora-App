@@ -284,9 +284,6 @@ class MockRepository implements Repository {
       });
 
   @override
-  Future<UserProfile> signInWithGoogle() => _delay(() => _user = UserProfile(name: 'Ananya Sharma', email: 'ananya@example.com', memberSince: _joined));
-
-  @override
   Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear}) =>
       _delay(() => _user = UserProfile(name: name, email: email, mobile: mobile, targetYear: targetYear, memberSince: DateTime.now()));
 
