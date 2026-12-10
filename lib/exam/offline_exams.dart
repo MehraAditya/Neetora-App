@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import '../data/models.dart';
 import '../data/repository.dart';
 import '../platform/device.dart';
 import 'exam_store.dart';
+import 'figures.dart';
 import 'offline_session.dart';
 
 /// Offline Full-Length Mocks: download the paper while online, sit the exam in airplane mode
@@ -24,9 +24,22 @@ class OfflineExams {
   bool _syncing = false;
 
   /// The attempt this phone holds for [testId] (not yet sent), if any.
-  Future<OfflineSession?> openFor(String testId) => store.openFor(testId);
+  Future<OfflineSession?> openFor(String testId) async => _withFigures(await store.openFor(testId));
 
-  Future<OfflineSession?> load(String attemptId) => store.load(attemptId);
+  Future<OfflineSession?> load(String attemptId) async => _withFigures(await store.load(attemptId));
+
+  final _figuresLoaded = <String>{};
+
+  /// Makes the paper's figures available to the exam screen without internet.
+  Future<OfflineSession?> _withFigures(OfflineSession? s) async {
+    if (s == null || s.submitted || !_figuresLoaded.add(s.attemptId)) return s;
+    try {
+      Figures.addAll(await store.loadFigures(s.attemptId));
+    } catch (_) {
+      _figuresLoaded.remove(s.attemptId);
+    }
+    return s;
+  }
 
   /// Gets the paper (needs internet) and keeps it on the phone, recording the server's time
   /// together with the phone's time-since-boot as the exam clock's anchor.
@@ -53,6 +66,11 @@ class OfflineExams {
       monoAtDownloadMs: await device.elapsedRealtimeMs(),
       bootAtDownload: await device.bootCount(),
     );
+    if (p.images.isNotEmpty) {
+      await store.saveFigures(s.attemptId, p.images);
+      Figures.addAll(p.images);
+      _figuresLoaded.add(s.attemptId);
+    }
     await store.save(s);
     onProgress?.call(1);
     return s;
@@ -96,9 +114,8 @@ class OfflineExams {
       if (device.supported && !(await device.offlineStatus()).online) return 0;
       for (final s in pending) {
         try {
-          final AttemptResult r = await repo.uploadSubmission(submissionFor(s));
+          s.resultId = await repo.uploadSubmission(submissionFor(s));
           s.uploaded = true;
-          s.resultId = r.id;
           await store.save(s);
           sent++;
         } catch (_) {

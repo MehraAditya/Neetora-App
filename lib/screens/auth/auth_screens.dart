@@ -335,6 +335,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       final user = await action();
       if (mounted) context.read<AppState>().setUser(user);
+    } on EmailConfirmationSent catch (e) {
+      if (!mounted) return;
+      showToast(context, e.message);
+      context.go('/login');
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
@@ -457,12 +461,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    await context.read<AppState>().repo.sendPasswordReset(_email.text.trim());
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _sentTo = _email.text.trim();
-      });
+    try {
+      await context.read<AppState>().repo.sendPasswordReset(_email.text.trim());
+      if (mounted) setState(() => _sentTo = _email.text.trim());
+    } catch (e) {
+      if (mounted) showToast(context, e is AuthException ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 

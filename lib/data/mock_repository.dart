@@ -304,7 +304,7 @@ class MockRepository implements Repository {
       });
 
   @override
-  Future<void> deleteAccount() => _delay(() => _user = null);
+  Future<void> deleteAccount({required String password}) => _delay(() => _user = null);
 
   @override
   Future<void> signOut() => _delay(() => _user = null);
@@ -423,9 +423,9 @@ class MockRepository implements Repository {
   }
 
   @override
-  Future<AttemptResult> uploadSubmission(ExamSubmission sub) => _delay(() {
+  Future<String> uploadSubmission(ExamSubmission sub) => _delay(() {
         final done = _results[sub.attemptId];
-        if (done != null) return done; // already received: safe to retry
+        if (done != null) return done.id; // already received: safe to retry
         final issued = _issued[sub.attemptId];
         if (issued == null) throw const RepoException('This attempt isn’t known.');
         final t = issued.test;
@@ -453,7 +453,7 @@ class MockRepository implements Repository {
         _noteMockAnswers(res);
         _touchStreak();
         if (!issued.practice) _replaceMock(_withState(t, MockState.results, resultId: sub.attemptId));
-        return res;
+        return res.id;
       });
 
   @override
@@ -549,8 +549,11 @@ class MockRepository implements Repository {
       });
 
   @override
-  Future<void> recordPractice(String questionId, {required bool correct}) => _delay(() {
+  Future<PracticeVerdict> answerPractice(String questionId, Set<int> picked) => _delay(() {
         if (_reserved(questionId)) throw const RepoException(reservedMessage);
+        final asked = sampleQuestions.firstWhere((q) => q.id == questionId);
+        final verdict = gradeResponse(asked, picked, const MarkingScheme(partialMarking: true)).verdict;
+        final correct = verdict == Verdict.correct;
         _touchStreak();
         _note(questionId, correct: correct, source: AnswerSource.practice);
         final chapterId = sampleQuestions.firstWhere((q) => q.id == questionId).chapterId;
@@ -564,6 +567,7 @@ class MockRepository implements Repository {
           attempted: c.attempted + 1,
           correct: c.correct + (correct ? 1 : 0),
         );
+        return PracticeVerdict(verdict: verdict, correct: asked.correct, explanation: asked.explanation);
       });
 
   // ---- Revision --------------------------------------------------------------------

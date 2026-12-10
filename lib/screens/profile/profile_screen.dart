@@ -84,19 +84,8 @@ class ProfileScreen extends StatelessWidget {
 
   Future<void> _changePassword(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _ChangePasswordSheet());
 
-  Future<void> _deleteAccount(BuildContext context) async {
-    final app = context.read<AppState>();
-    final ok = await confirmDialog(
-      context,
-      title: 'Delete your account?',
-      body: 'This permanently deletes your profile, test attempts, results and analytics. It can’t be undone.',
-      confirm: 'Delete account',
-      destructive: true,
-    );
-    if (!ok) return;
-    await app.repo.deleteAccount();
-    app.setUser(null);
-  }
+  Future<void> _deleteAccount(BuildContext context) =>
+      showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _DeleteAccountSheet());
 }
 
 class _Group extends StatelessWidget {
@@ -242,6 +231,71 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
           const SizedBox(height: 18),
           FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Change password')),
+        ],
+      );
+}
+
+/// Deleting the account is permanent, so the server asks for the password again.
+class _DeleteAccountSheet extends StatefulWidget {
+  const _DeleteAccountSheet();
+
+  @override
+  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
+}
+
+class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
+  final password = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (password.text.isEmpty) {
+      setState(() => error = 'Enter your password to confirm.');
+      return;
+    }
+    final app = context.read<AppState>();
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await app.repo.deleteAccount(password: password.text);
+      if (mounted) Navigator.pop(context);
+      app.setUser(null);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error = e is AuthException ? e.message : 'Couldn’t delete your account. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _SheetBody(
+        title: 'Delete your account?',
+        children: [
+          const Text(
+            'This permanently deletes your profile, test attempts, results and analytics. It can’t be undone.',
+            style: TextStyle(height: 1.45, color: BrandColors.ink),
+          ),
+          const SizedBox(height: 14),
+          TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Your password')),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
+          const SizedBox(height: 18),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BrandColors.wrong),
+            onPressed: busy ? null : _delete,
+            child: Text(busy ? 'Deleting…' : 'Delete account'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
         ],
       );
 }

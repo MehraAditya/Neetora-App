@@ -34,10 +34,10 @@ void main() {
     final paper = await repo.downloadPaper('m-demo');
     Question key(String id) => sampleQuestions.firstWhere((q) => q.id == id);
     final q1 = key(paper.questions[0].id), q2 = key(paper.questions[1].id);
-    final r = await repo.uploadSubmission(submission(paper.attemptId, {
+    final r = await repo.result(await repo.uploadSubmission(submission(paper.attemptId, {
       q1.id: {...q1.correct},
       q2.id: {(q2.correct.first + 1) % 4},
-    }));
+    })));
     expect(r.score, 3);
     expect(r.correct, 1);
     expect(r.incorrect, 1);

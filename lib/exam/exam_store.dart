@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -29,6 +30,16 @@ class ExamStore {
   Future<OfflineSession?> load(String attemptId) async {
     final raw = await _backend.read(_name(attemptId));
     return raw == null ? null : OfflineSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  /// The paper's figures, kept apart from the answers so saving an answer stays quick.
+  Future<void> saveFigures(String attemptId, Map<String, Uint8List> images) =>
+      _backend.write('figures-$attemptId', jsonEncode({for (final e in images.entries) e.key: base64Encode(e.value)}));
+
+  Future<Map<String, Uint8List>> loadFigures(String attemptId) async {
+    final raw = await _backend.read('figures-$attemptId');
+    if (raw == null) return const {};
+    return {for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) e.key: base64Decode(e.value as String)};
   }
 
   Future<List<OfflineSession>> all() async {

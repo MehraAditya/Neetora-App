@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'marking.dart';
 import 'models.dart';
 
 const quickTestSize = 15;
@@ -40,6 +41,7 @@ class PaperDownload {
     required this.serverTime,
     this.liveEndsAt,
     this.practice = false,
+    this.images = const {},
   });
   final String attemptId;
   final MockTest test;
@@ -48,6 +50,17 @@ class PaperDownload {
   final DateTime serverTime;
   final DateTime? liveEndsAt;
   final bool practice;
+
+  /// Every figure in the paper ([image:id] and question images) by id, so the exam needs no internet.
+  final Map<String, Uint8List> images;
+}
+
+/// The server's verdict on a practice answer, with the key and explanation it reveals.
+class PracticeVerdict {
+  const PracticeVerdict({required this.verdict, required this.correct, this.explanation});
+  final Verdict verdict;
+  final Set<int> correct;
+  final String? explanation;
 }
 
 /// A finished offline attempt, sent once the phone is back online. Times are server time,
@@ -86,6 +99,12 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
+/// Sign-up worked, but the email has to be confirmed before the first log-in.
+class EmailConfirmationSent extends AuthException {
+  const EmailConfirmationSent(this.email) : super('We’ve sent a confirmation link to your email. Open it, then log in here.');
+  final String email;
+}
+
 /// A failed request with a message that can be shown to the student as is.
 class RepoException implements Exception {
   const RepoException(this.message);
@@ -101,17 +120,19 @@ const mockLockedMessage = 'This discussion opens after you submit the mock test 
 /// Same wording as the website (src/lib/reserved.ts).
 const reservedMessage = "This question is part of a mock test that's still open. It will be back in practice after the mock closes.";
 
+const resultPendingMessage = 'Your result isn’t out yet. It will appear in Mock Tests when results are released.';
+
 /// Same wording as the website (src/lib/revision.ts).
 const revisionLockedMessage = 'You can save this question once the mock test result is declared.';
 
 /// The discussion is closed to this student for now (see [mockLockedMessage]).
 class DiscussionLocked extends RepoException {
-  const DiscussionLocked() : super(mockLockedMessage);
+  const DiscussionLocked([super.message = mockLockedMessage]);
 }
 
-/// Everything the app needs from the server. The UI only talks to this
-/// interface; [MockRepository] backs it until the Neetora API is published,
-/// then an ApiRepository (HTTP + Better Auth session token) replaces it.
+/// Everything the app needs from the server. The UI only talks to this interface.
+/// ApiRepository (api_repository.dart) is the real one: HTTP against neetora.com with a Better
+/// Auth session token. [MockRepository] holds sample data for tests.
 abstract class Repository {
   // Auth
   Future<UserProfile?> restoreSession();
@@ -121,7 +142,8 @@ abstract class Repository {
   Future<UserProfile> completeProfile({required String mobile, int? targetYear});
   Future<UserProfile> updateProfile({required String name, int? targetYear});
   Future<void> changePassword({required String current, required String next});
-  Future<void> deleteAccount();
+  /// Permanent. The server asks for the password again.
+  Future<void> deleteAccount({required String password});
   Future<void> signOut();
 
   // Home
@@ -136,7 +158,10 @@ abstract class Repository {
   Future<PaperDownload> downloadPaper(String testId, {void Function(double progress)? onProgress});
   /// Sends a finished attempt. Same attemptId twice returns the same result (safe to retry).
   /// More than 24 hours after the mock closed, it's accepted but marked late and not ranked.
-  Future<AttemptResult> uploadSubmission(ExamSubmission submission);
+  /// Returns the id the result opens under. Safe to repeat: the first upload stands.
+  Future<String> uploadSubmission(ExamSubmission submission);
+
+  /// Throws [RepoException] with [resultPendingMessage] while the mock's results are held back.
   Future<AttemptResult> result(String attemptId);
 
   // Quick tests
@@ -152,9 +177,10 @@ abstract class Repository {
   Future<List<Chapter>> chapters(Subject subject);
   Future<Chapter> chapter(String id);
   Future<List<Question>> chapterQuestions(String chapterId);
-  /// Records a practice answer (chapter practice or revision). A correct answer takes the
-  /// question off "My mistakes"; a wrong one adds it.
-  Future<void> recordPractice(String questionId, {required bool correct});
+  /// Checks and records a practice answer (chapter practice or revision). The server grades it
+  /// and reveals the key. A correct answer takes the question off "My mistakes"; a wrong one adds it.
+  /// Throws [RepoException] with [reservedMessage] while an open mock holds the question.
+  Future<PracticeVerdict> answerPractice(String questionId, Set<int> picked);
 
   // Revision
   /// Ids of every question the student has saved. Loaded once after sign-in and kept in [AppState].

@@ -232,7 +232,11 @@ class _QotdCardState extends State<_QotdCard> {
   late QotdAnswer? _answer = widget.initial;
   bool _busy = false;
 
-  Question get q => widget.question;
+  /// Today's question; once answered, with the key and explanation the server revealed.
+  Question get q {
+    final key = _answer?.correct;
+    return key == null ? widget.question : widget.question.withKey(key, _answer?.explanation);
+  }
 
   void _tap(int i) {
     if (_answer != null) return;
@@ -248,13 +252,19 @@ class _QotdCardState extends State<_QotdCard> {
   Future<void> _check() async {
     setState(() => _busy = true);
     final app = context.read<AppState>();
-    final a = await app.repo.answerQotd(_picked);
-    if (!mounted) return;
-    setState(() {
-      _answer = a;
-      _busy = false;
-    });
-    app.dataChanged();
+    try {
+      final a = await app.repo.answerQotd(_picked);
+      if (!mounted) return;
+      setState(() {
+        _answer = a;
+        _busy = false;
+      });
+      app.dataChanged();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showToast(context, e is RepoException ? e.message : 'Couldn’t check your answer. Please try again.');
+    }
   }
 
   @override

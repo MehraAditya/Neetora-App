@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../exam/figures.dart';
 import '../theme/colors.dart';
 import 'photo_viewer.dart';
 
@@ -193,18 +194,17 @@ class _Figure extends StatelessWidget {
         child: const Text('Figure', style: TextStyle(color: BrandColors.muted)),
       );
     }
+    final local = Figures.forUrl(url);
+    const failed = SizedBox(height: 60, child: Center(child: Text('Couldn’t load the figure.', style: TextStyle(color: BrandColors.muted))));
     return GestureDetector(
-      onTap: () => openPhotoViewer(context, [PhotoSource(url: url)], label: 'Question figure'),
+      onTap: () => openPhotoViewer(context, [PhotoSource(url: url, bytes: local)], label: 'Question figure'),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 260),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
-          child: Image.network(
-            url!,
-            fit: BoxFit.contain,
-            semanticLabel: 'Question figure',
-            errorBuilder: (_, _, _) => const SizedBox(height: 60, child: Center(child: Text('Couldn’t load the figure.', style: TextStyle(color: BrandColors.muted)))),
-          ),
+          child: local != null
+              ? Image.memory(local, fit: BoxFit.contain, semanticLabel: 'Question figure', errorBuilder: (_, _, _) => failed)
+              : Image.network(url!, fit: BoxFit.contain, semanticLabel: 'Question figure', errorBuilder: (_, _, _) => failed),
         ),
       ),
     );

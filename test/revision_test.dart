@@ -1,5 +1,6 @@
 // Revision: saved questions, and "My mistakes" (latest answer wrong), with the same rules as the website.
 import 'package:neetora/data/mock_repository.dart';
+import 'package:neetora/data/marking.dart';
 import 'package:neetora/data/models.dart';
 import 'package:neetora/data/repository.dart';
 import 'package:neetora/data/sample_questions.dart';
@@ -32,13 +33,13 @@ void main() {
     final reserved = (await repo.downloadPaper('m-demo')).questions.map((q) => q.id).toSet();
     final q = sampleQuestions.firstWhere((q) => !reserved.contains(q.id) && !before.entries.any((e) => e.question.id == q.id));
 
-    await repo.recordPractice(q.id, correct: false);
+    await repo.answerPractice(q.id, {(q.correct.first + 1) % 4});
     final wrong = await repo.revision(RevisionTab.mistakes);
     final entry = wrong.entries.firstWhere((e) => e.question.id == q.id);
     expect(entry.source, AnswerSource.practice);
     expect(wrong.entries.first.question.id, q.id, reason: 'newest first');
 
-    await repo.recordPractice(q.id, correct: true);
+    expect((await repo.answerPractice(q.id, {...q.correct})).verdict, Verdict.correct);
     expect((await repo.revision(RevisionTab.mistakes)).entries.any((e) => e.question.id == q.id), isFalse);
   });
 
@@ -65,7 +66,7 @@ void main() {
   test("solutions of a mock others can still sit show no Save button; a closed mock's do", () async {
     final paper = await repo.downloadPaper('m-demo');
     final now = DateTime.now();
-    final result = await repo.uploadSubmission(ExamSubmission(
+    final result = await repo.result(await repo.uploadSubmission(ExamSubmission(
       attemptId: paper.attemptId,
       testId: 'm-demo',
       answers: {for (final q in paper.questions) q.id: {0}},
@@ -74,7 +75,7 @@ void main() {
       submittedAt: now,
       elapsedSeconds: 1800,
       reason: 'student',
-    ));
+    )));
     expect(result.revisionLocked, isTrue);
     // Its wrong answers stay out of My mistakes too.
     final mistakes = await repo.revision(RevisionTab.mistakes);

@@ -69,6 +69,20 @@ class Question {
   bool get multi => multiCorrect ?? correct.length > 1;
 
   bool isCorrect(Set<int> picked) => picked.length == correct.length && picked.containsAll(correct);
+
+  /// The same question with its answer key. The server sends questions without the key and
+  /// reveals it only once the student has answered.
+  Question withKey(Set<int> key, [String? explanation]) => Question(
+        id: id,
+        subject: subject,
+        chapterId: chapterId,
+        text: text,
+        options: options,
+        correct: key,
+        explanation: explanation ?? this.explanation,
+        imageUrl: imageUrl,
+        multiCorrect: multiCorrect,
+      );
 }
 
 const optionLetters = ['A', 'B', 'C', 'D'];
@@ -209,11 +223,15 @@ class DailyNote {
 }
 
 class QotdAnswer {
-  const QotdAnswer({required this.selected, required this.isCorrect, required this.percentCorrect, required this.answeredBy});
+  const QotdAnswer({required this.selected, required this.isCorrect, required this.percentCorrect, required this.answeredBy, this.correct, this.explanation});
   final Set<int> selected;
   final bool isCorrect;
   final int percentCorrect;
   final int answeredBy;
+
+  /// The answer key and explanation, revealed by the server together with the verdict.
+  final Set<int>? correct;
+  final String? explanation;
 }
 
 class TrendPoint {

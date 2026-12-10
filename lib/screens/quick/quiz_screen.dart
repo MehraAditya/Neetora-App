@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/marking.dart';
 import '../../data/models.dart';
+import '../../data/repository.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
@@ -73,15 +74,19 @@ class PracticeRun extends StatefulWidget {
 class _PracticeRunState extends State<PracticeRun> {
   int index = 0;
   Set<int> picked = {};
-  ({Verdict verdict, double marks})? result;
+  Verdict? result;
   final Map<String, Verdict> verdicts = {};
   bool finished = false;
+  bool checking = false;
+
+  /// Questions as the server revealed them after checking: with the key and explanation.
+  final Map<String, Question> _revealed = {};
 
   List<Question> get qs => widget.questions;
-  Question get q => qs[index];
+  Question get q => _revealed[qs[index].id] ?? qs[index];
 
   void _tap(int i) {
-    if (result != null) return;
+    if (result != null || checking) return;
     setState(() {
       if (q.multi) {
         picked.contains(i) ? picked.remove(i) : picked.add(i);
@@ -91,14 +96,24 @@ class _PracticeRunState extends State<PracticeRun> {
     });
   }
 
-  void _check() {
-    final g = gradeResponse(q, picked, const MarkingScheme(partialMarking: true));
-    setState(() {
-      result = g;
-      verdicts[q.id] = g.verdict;
-    });
+  Future<void> _check() async {
+    final asked = q;
     final app = context.read<AppState>();
-    app.repo.recordPractice(q.id, correct: g.verdict == Verdict.correct).then((_) => app.dataChanged(), onError: (_) {});
+    setState(() => checking = true);
+    try {
+      final v = await app.repo.answerPractice(asked.id, {...picked});
+      if (!mounted) return;
+      setState(() {
+        _revealed[asked.id] = asked.withKey(v.correct, v.explanation);
+        result = v.verdict;
+        verdicts[asked.id] = v.verdict;
+      });
+      app.dataChanged();
+    } catch (e) {
+      if (mounted) showToast(context, e is RepoException ? e.message : 'Couldn’t check your answer. Please try again.');
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
   }
 
   void _next() {
@@ -113,7 +128,7 @@ class _PracticeRunState extends State<PracticeRun> {
     }
   }
 
-  String get _verdictText => switch (result!.verdict) {
+  String get _verdictText => switch (result!) {
         Verdict.correct => 'Correct!',
         Verdict.partial => 'Partly correct. The correct answers are ${describeKey(q.correct)}.',
         _ => 'Not quite. The answer is ${describeKey(q.correct)}.',
@@ -157,7 +172,7 @@ class _PracticeRunState extends State<PracticeRun> {
               onTap: result != null ? null : () => _tap(i),
             ),
           if (result != null) ...[
-            ExplanationBox(text: q.explanation, correct: result!.verdict == Verdict.correct, verdict: _verdictText),
+            ExplanationBox(text: q.explanation, correct: result == Verdict.correct, verdict: _verdictText),
             DiscussionButton(questionId: q.id),
           ],
           QuestionActions(questionId: q.id),
@@ -167,8 +182,8 @@ class _PracticeRunState extends State<PracticeRun> {
         padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
         decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: BrandColors.line))),
         child: FilledButton(
-          onPressed: result != null ? _next : (picked.isEmpty ? null : _check),
-          child: Text(result == null ? 'Check answer' : (index == qs.length - 1 ? 'Finish' : 'Next question')),
+          onPressed: result != null ? _next : (picked.isEmpty || checking ? null : _check),
+          child: Text(result == null ? (checking ? 'Checking…' : 'Check answer') : (index == qs.length - 1 ? 'Finish' : 'Next question')),
         ),
       ),
     );

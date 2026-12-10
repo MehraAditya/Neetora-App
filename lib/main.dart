@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'data/mock_repository.dart';
+import 'data/api_repository.dart';
+import 'data/secure_session_store.dart';
 import 'platform/exam_focus.dart';
 import 'router.dart';
 import 'state/app_state.dart';
@@ -24,8 +25,7 @@ void main() {
   // If the app was closed during a mock, put the phone's own Do Not Disturb setting back.
   ExamFocus.stop();
 
-  // Swap MockRepository for the HTTP implementation once the API is live.
-  final app = AppState(MockRepository())..init();
+  final app = AppState(ApiRepository(store: const SecureSessionStore()))..init();
   runApp(NeetoraApp(state: app));
 }
 

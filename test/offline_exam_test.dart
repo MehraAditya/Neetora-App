@@ -157,7 +157,7 @@ void main() {
   test('uploads more than 24 hours after the mock closed are kept but not ranked', () async {
     final (repo, _, _) = await setup();
     final paper = await repo.downloadPaper('m-demo');
-    final r = await repo.uploadSubmission(ExamSubmission(
+    final r = await repo.result(await repo.uploadSubmission(ExamSubmission(
       attemptId: paper.attemptId,
       testId: 'm-demo',
       answers: const {},
@@ -166,7 +166,7 @@ void main() {
       submittedAt: DateTime.now().subtract(lateUploadLimit + const Duration(hours: 1)),
       elapsedSeconds: 2400,
       reason: 'timeUp',
-    ));
+    )));
     expect(r.lateUpload, isTrue);
     expect(r.ranked, isFalse);
   });
