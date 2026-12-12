@@ -93,17 +93,23 @@ class ExamSubmission {
 }
 
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, [this.code]);
   final String message;
+
+  /// The server's own code, when it gave one: NO_ACCOUNT, ACCOUNT_EXISTS, OTP_INVALID…
+  final String? code;
+
+  /// Log-in with a number that has no account yet: offer sign-up.
+  bool get noAccount => code == 'NO_ACCOUNT';
+
+  /// Sign-up with a number that already has an account: offer log-in.
+  bool get accountExists => code == 'ACCOUNT_EXISTS';
   @override
   String toString() => message;
 }
 
-/// Sign-up worked, but the email has to be confirmed before the first log-in.
-class EmailConfirmationSent extends AuthException {
-  const EmailConfirmationSent(this.email) : super('We’ve sent a confirmation link to your email. Open it, then log in here.');
-  final String email;
-}
+/// Seconds a student waits before asking for another code, when the server doesn't say.
+const otpResendSeconds = 30;
 
 /// A failed request with a message that can be shown to the student as is.
 class RepoException implements Exception {
@@ -136,19 +142,30 @@ class DiscussionLocked extends RepoException {
 abstract class Repository {
   // Auth
   Future<UserProfile?> restoreSession();
-  Future<UserProfile> signIn({required String email, required String password});
-  Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear});
-  Future<void> sendPasswordReset(String email);
-  Future<UserProfile> completeProfile({required String mobile, int? targetYear});
-  Future<UserProfile> updateProfile({required String name, int? targetYear});
-  Future<void> changePassword({required String current, required String next});
-  /// Permanent. The server asks for the password again.
-  Future<void> deleteAccount({required String password});
+  // Students have no password: a mobile number and a 6-digit code by SMS. [mobile] is the ten
+  // digits. Both "request" calls send the code and answer with the seconds to wait before
+  // another may be asked for; calling the same one again resends.
+  Future<int> requestLoginOtp(String mobile);
+  Future<int> requestSignUpOtp({required String name, required String mobile, required String state, required String city, int? targetYear});
+  /// Signs in. After [requestSignUpOtp] it creates the account first.
+  Future<UserProfile> verifyOtp({required String mobile, required String code});
+  /// For accounts made before state and city were asked at sign-up.
+  Future<UserProfile> completeProfile({required String state, required String city});
+  Future<UserProfile> updateProfile({required String name, required String state, required String city, int? targetYear});
+  Future<UserProfile> setEmailAlerts(bool on);
+  /// Sends a 6-digit code to [email]; answers with the seconds to wait before asking again.
+  Future<int> requestEmailCode(String email);
+  /// Saves the email the code was sent to.
+  Future<UserProfile> confirmEmailCode(String code);
+  /// Permanent. The server needs a log-in from the last 24 hours.
+  Future<void> deleteAccount();
   Future<void> signOut();
 
   // Home
   Future<DashboardData> dashboard();
   Future<Streak> streak();
+  Future<AlertsData> alerts();
+  Future<void> markAlertsSeen();
   Future<QotdAnswer> answerQotd(Set<int> selected);
 
   // Mock tests

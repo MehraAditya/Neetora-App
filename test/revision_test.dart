@@ -11,7 +11,7 @@ void main() {
 
   setUp(() async {
     repo = MockRepository(latency: Duration.zero);
-    await repo.signIn(email: 'student@example.com', password: 'password123');
+    await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
   });
 
   test('saving and removing a question', () async {

@@ -270,41 +270,61 @@ class MockRepository implements Repository {
 
   DateTime get _joined => DateTime.now().subtract(const Duration(days: 41));
 
+  /// Sign-up details waiting for the code, by mobile number.
+  final Map<String, UserProfile> _pendingSignUps = {};
+  String? _pendingEmail;
+
+  /// The code every sample log-in accepts.
+  static const sampleOtp = '123456';
+
   @override
-  Future<UserProfile> signIn({required String email, required String password}) => _delay(() {
-        if (password.length < 8) throw const AuthException('Incorrect email or password.');
-        final name = email.split('@').first.replaceAll(RegExp(r'[._\d]+'), ' ').trim();
-        return _user = UserProfile(
-          name: name.isEmpty ? 'Student' : name[0].toUpperCase() + name.substring(1),
-          email: email,
-          mobile: '9876543210',
-          targetYear: 2027,
-          memberSince: _joined,
-        );
+  Future<int> requestLoginOtp(String mobile) => _delay(() => otpResendSeconds);
+
+  @override
+  Future<int> requestSignUpOtp({required String name, required String mobile, required String state, required String city, int? targetYear}) => _delay(() {
+        _pendingSignUps[mobile] = UserProfile(name: name, mobile: '+91$mobile', state: state, city: city, targetYear: targetYear, memberSince: DateTime.now());
+        return otpResendSeconds;
       });
 
   @override
-  Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear}) =>
-      _delay(() => _user = UserProfile(name: name, email: email, mobile: mobile, targetYear: targetYear, memberSince: DateTime.now()));
-
-  @override
-  Future<void> sendPasswordReset(String email) => _delay(() {});
-
-  @override
-  Future<UserProfile> completeProfile({required String mobile, int? targetYear}) =>
-      _delay(() => _user = _user!.copyWith(mobile: mobile, targetYear: targetYear));
-
-  @override
-  Future<UserProfile> updateProfile({required String name, int? targetYear}) =>
-      _delay(() => _user = _user!.copyWith(name: name, targetYear: targetYear));
-
-  @override
-  Future<void> changePassword({required String current, required String next}) => _delay(() {
-        if (current.length < 8) throw const AuthException('Your current password is incorrect.');
+  Future<UserProfile> verifyOtp({required String mobile, required String code}) => _delay(() {
+        if (code != sampleOtp) throw const AuthException('That code is wrong or has expired. Check it, or ask for a new one.', 'OTP_INVALID');
+        return _user = _pendingSignUps.remove(mobile) ??
+            UserProfile(name: 'Asha Verma', mobile: '+91$mobile', state: 'Rajasthan', city: 'Jaipur', targetYear: 2027, memberSince: _joined);
       });
 
   @override
-  Future<void> deleteAccount({required String password}) => _delay(() => _user = null);
+  Future<UserProfile> completeProfile({required String state, required String city}) => _delay(() => _user = _user!.copyWith(state: state, city: city));
+
+  @override
+  Future<UserProfile> updateProfile({required String name, required String state, required String city, int? targetYear}) =>
+      _delay(() => _user = _user!.copyWith(name: name, state: state, city: city, targetYear: targetYear));
+
+  @override
+  Future<int> requestEmailCode(String email) => _delay(() {
+        _pendingEmail = email;
+        return otpResendSeconds;
+      });
+
+  @override
+  Future<UserProfile> confirmEmailCode(String code) => _delay(() {
+        if (code != sampleOtp || _pendingEmail == null) throw const AuthException('That code is wrong or has expired. Check it, or ask for a new one.', 'OTP_INVALID');
+        final email = _pendingEmail!;
+        _pendingEmail = null;
+        return _user = _user!.copyWith(email: email);
+      });
+
+  @override
+  Future<UserProfile> setEmailAlerts(bool on) => _delay(() => _user = _user!.copyWith(emailAlerts: on));
+
+  @override
+  Future<AlertsData> alerts() => _delay(() => const AlertsData(unread: 0, alerts: []));
+
+  @override
+  Future<void> markAlertsSeen() => _delay(() {});
+
+  @override
+  Future<void> deleteAccount() => _delay(() => _user = null);
 
   @override
   Future<void> signOut() => _delay(() => _user = null);

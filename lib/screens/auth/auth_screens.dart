@@ -3,26 +3,25 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/models.dart';
+import '../../data/india.dart';
 import '../../data/repository.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
-import '../../widgets/common.dart';
+import '../../util/format.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/otp_entry.dart';
 
 /// Cream page with the logo on top, used by every signed-out screen.
 class _AuthScaffold extends StatelessWidget {
-  const _AuthScaffold({required this.title, required this.subtitle, required this.children, this.showBack = false});
+  const _AuthScaffold({required this.title, required this.subtitle, required this.children});
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final List<Widget> children;
-  final bool showBack;
 
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: BrandColors.cream200,
-        appBar: showBack ? AppBar(backgroundColor: BrandColors.cream200) : null,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -32,7 +31,9 @@ class _AuthScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!showBack) ...[const SizedBox(height: 12), const Center(child: Logo(size: 40)), const SizedBox(height: 28)],
+                    const SizedBox(height: 12),
+                    const Center(child: Logo(size: 40)),
+                    const SizedBox(height: 28),
                     Container(
                       padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
                       decoration: BoxDecoration(
@@ -45,9 +46,12 @@ class _AuthScaffold extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(title, style: serif(size: 26, height: 1.15)),
-                          const SizedBox(height: 6),
-                          Text(subtitle, style: const TextStyle(color: BrandColors.muted, fontSize: 14.5)),
-                          const SizedBox(height: 22),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 6),
+                            Text(subtitle!, style: const TextStyle(color: BrandColors.muted, fontSize: 14.5)),
+                            const SizedBox(height: 22),
+                          ] else
+                            const SizedBox(height: 10),
                           ...children,
                         ],
                       ),
@@ -62,80 +66,40 @@ class _AuthScaffold extends StatelessWidget {
 }
 
 class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text, {this.trailing});
+  const _FieldLabel(this.text);
   final String text;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          children: [
-            Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5))),
-            ?trailing,
-          ],
-        ),
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
       );
-}
-
-class _PasswordField extends StatefulWidget {
-  const _PasswordField({required this.controller, this.hint, this.validator, this.onSubmitted});
-  final TextEditingController controller;
-  final String? hint;
-  final String? Function(String?)? validator;
-  final VoidCallback? onSubmitted;
-
-  @override
-  State<_PasswordField> createState() => _PasswordFieldState();
-}
-
-class _PasswordFieldState extends State<_PasswordField> {
-  bool _show = false;
-
-  @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: widget.controller,
-        obscureText: !_show,
-        textInputAction: TextInputAction.done,
-        autofillHints: const [AutofillHints.password],
-        validator: widget.validator,
-        onFieldSubmitted: (_) => widget.onSubmitted?.call(),
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          suffixIcon: IconButton(
-            tooltip: _show ? 'Hide password' : 'Show password',
-            icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: BrandColors.muted),
-            onPressed: () => setState(() => _show = !_show),
-          ),
-        ),
-      );
-}
-
-String? _emailError(String? v) {
-  final s = v?.trim() ?? '';
-  if (s.isEmpty) return 'Enter your email';
-  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s)) return 'Enter a valid email';
-  return null;
 }
 
 String? _mobileError(String? v) {
   final s = (v ?? '').replaceAll(RegExp(r'\D'), '');
   if (s.isEmpty) return 'Enter your mobile number';
-  if (!RegExp(r'^[6-9]\d{9}$').hasMatch(s)) return 'Enter a valid 10-digit Indian mobile number';
+  if (!RegExp(r'^[6-9]\d{9}$').hasMatch(s)) return 'Enter a valid 10-digit mobile number';
   return null;
 }
 
 class _MobileField extends StatelessWidget {
-  const _MobileField({required this.controller});
+  const _MobileField({required this.controller, this.onSubmitted});
   final TextEditingController controller;
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) => TextFormField(
         controller: controller,
         keyboardType: TextInputType.phone,
         autofillHints: const [AutofillHints.telephoneNumberNational],
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+        // Ten digits, the first 6 to 9; a pasted "+91 98765 43210" keeps its last ten.
+        inputFormatters: [MobileDigitsFormatter()],
+        maxLength: 10,
+        maxLengthEnforcement: MaxLengthEnforcement.none,
+        buildCounter: (_, {required currentLength, required isFocused, required maxLength}) => null,
         validator: _mobileError,
+        onFieldSubmitted: (_) => onSubmitted?.call(),
         decoration: const InputDecoration(
           hintText: '98765 43210',
           prefixIcon: Padding(
@@ -147,24 +111,67 @@ class _MobileField extends StatelessWidget {
       );
 }
 
-class _YearField extends StatelessWidget {
-  const _YearField({required this.value, required this.onChanged});
-  final int value;
-  final ValueChanged<int> onChanged;
+class _StateField extends StatelessWidget {
+  const _StateField({required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<int>(
+  Widget build(BuildContext context) => DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        menuMaxHeight: 420,
+        borderRadius: BorderRadius.circular(12),
+        dropdownColor: Colors.white,
+        hint: const Text('Select state'),
+        validator: (v) => v == null ? 'Choose your state' : null,
+        items: [for (final s in indianStates) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
+        onChanged: onChanged,
+      );
+}
+
+class _CityField extends StatelessWidget {
+  const _CityField({required this.controller, this.action = TextInputAction.next});
+  final TextEditingController controller;
+  final TextInputAction action;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: action,
+        autofillHints: const [AutofillHints.addressCity],
+        inputFormatters: [LengthLimitingTextInputFormatter(60)],
+        validator: (v) => (v ?? '').trim().length < 2 ? 'Enter your city' : null,
+      );
+}
+
+/// Optional: "Not decided yet" is a real answer.
+class _YearField extends StatelessWidget {
+  const _YearField({required this.value, required this.onChanged});
+  final int? value;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<int?>(
         initialValue: value,
         borderRadius: BorderRadius.circular(12),
         dropdownColor: Colors.white,
-        items: [for (final y in targetYears) DropdownMenuItem(value: y, child: Text('NEET UG $y'))],
-        onChanged: (v) => onChanged(v ?? value),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Not decided yet')),
+          for (final y in targetYears) DropdownMenuItem(value: y, child: Text('NEET UG $y')),
+        ],
+        onChanged: onChanged,
       );
 }
 
 class _ErrorText extends StatelessWidget {
-  const _ErrorText(this.message);
+  const _ErrorText(this.message, {this.action, this.onAction});
   final String? message;
+
+  /// A way out offered with the error ("Log in", "Create a free account").
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => message == null
@@ -173,7 +180,20 @@ class _ErrorText extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(color: BrandColors.wrongBg, borderRadius: BorderRadius.circular(10)),
-          child: Text(message!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600, fontSize: 13.5)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600, fontSize: 13.5)),
+              if (action != null)
+                GestureDetector(
+                  onTap: onAction,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(action!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w800, fontSize: 13.5, decoration: TextDecoration.underline, decorationColor: BrandColors.wrong)),
+                  ),
+                ),
+            ],
+          ),
         );
 }
 
@@ -208,6 +228,39 @@ class _SwitchLink extends StatelessWidget {
       );
 }
 
+/// A code has gone out to this number.
+typedef _Sent = ({String mobile, int resendIn});
+
+/// The code step of log-in and sign-up: the right code signs the student in.
+class _OtpScreen extends StatelessWidget {
+  const _OtpScreen({required this.title, required this.sent, required this.submitLabel, required this.onResend, required this.onBack});
+  final String title;
+  final _Sent sent;
+  final String submitLabel;
+  final Future<int> Function() onResend;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => _AuthScaffold(
+        title: title,
+        subtitle: null,
+        children: [
+          OtpEntry(
+            sentTo: fmtPhone('+91${sent.mobile}'),
+            resendIn: sent.resendIn,
+            submitLabel: submitLabel,
+            backLabel: 'Change number',
+            onBack: onBack,
+            onResend: onResend,
+            onVerify: (code) async {
+              final app = context.read<AppState>();
+              app.setUser(await app.repo.verifyOtp(mobile: sent.mobile, code: code));
+            },
+          ),
+        ],
+      );
+}
+
 // ---- Log in -----------------------------------------------------------------------
 
 class LoginScreen extends StatefulWidget {
@@ -219,46 +272,52 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _mobile = TextEditingController();
   bool _busy = false;
-  String? _error;
+  AuthException? _error;
+  _Sent? _sent;
 
-  Future<void> _run(Future<UserProfile> Function() action) async {
+  @override
+  void dispose() {
+    _mobile.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final repo = context.read<AppState>().repo;
+    final mobile = _mobile.text;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final user = await action();
-      if (mounted) context.read<AppState>().setUser(user);
+      final wait = await repo.requestLoginOtp(mobile);
+      if (mounted) setState(() => _sent = (mobile: mobile, resendIn: wait));
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e);
     } catch (_) {
-      setState(() => _error = 'Something went wrong. Please try again.');
+      if (mounted) setState(() => _error = const AuthException('Something went wrong. Please try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _submit() {
-    if (!_form.currentState!.validate()) return;
-    final repo = context.read<AppState>().repo;
-    _run(() => repo.signIn(email: _email.text.trim(), password: _password.text));
-  }
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
+    final sent = _sent;
+    if (sent != null) {
+      return _OtpScreen(
+        title: 'Enter your code',
+        sent: sent,
+        submitLabel: 'Log In',
+        onBack: () => setState(() => _sent = null),
+        onResend: () => context.read<AppState>().repo.requestLoginOtp(sent.mobile),
+      );
+    }
     return _AuthScaffold(
       title: 'Welcome back',
-      subtitle: 'Log in to continue your NEET preparation.',
+      subtitle: 'Log in with your mobile number to continue.',
       children: [
         Form(
           key: _form,
@@ -266,30 +325,15 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _FieldLabel('Email'),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  validator: _emailError,
-                ),
-                const SizedBox(height: 16),
-                _FieldLabel(
-                  'Password',
-                  trailing: GestureDetector(
-                    onTap: () => context.push('/forgot-password'),
-                    child: const Text('Forgot password?', style: TextStyle(color: BrandColors.brand700, fontWeight: FontWeight.w600, fontSize: 13)),
-                  ),
-                ),
-                _PasswordField(
-                  controller: _password,
-                  validator: (v) => (v ?? '').isEmpty ? 'Enter your password' : null,
-                  onSubmitted: _submit,
-                ),
+                const _FieldLabel('Mobile number'),
+                _MobileField(controller: _mobile, onSubmitted: _submit),
                 const SizedBox(height: 22),
-                _ErrorText(_error),
-                FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Log In')),
+                _ErrorText(
+                  _error?.message,
+                  action: _error?.noAccount == true ? 'Create a free account' : null,
+                  onAction: () => context.go('/signup'),
+                ),
+                FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Send OTP')),
               ],
             ),
           ),
@@ -312,56 +356,62 @@ class SignUpScreen extends StatefulWidget {
 class _SignUpScreenState extends State<SignUpScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _email = TextEditingController();
   final _mobile = TextEditingController();
-  final _password = TextEditingController();
-  int _year = targetYears.first;
+  final _city = TextEditingController();
+  String? _state;
+  int? _year;
   bool _busy = false;
-  String? _error;
+  AuthException? _error;
+  _Sent? _sent;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _mobile, _password]) {
+    for (final c in [_name, _mobile, _city]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _run(Future<UserProfile> Function() action) async {
+  /// Asks for a code with the details as they were typed; "Resend" repeats it.
+  Future<int> _request(String mobile) => context.read<AppState>().repo.requestSignUpOtp(
+        name: _name.text.trim(),
+        mobile: mobile,
+        state: _state!,
+        city: _city.text.trim(),
+        targetYear: _year,
+      );
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final mobile = _mobile.text;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final user = await action();
-      if (mounted) context.read<AppState>().setUser(user);
-    } on EmailConfirmationSent catch (e) {
-      if (!mounted) return;
-      showToast(context, e.message);
-      context.go('/login');
+      final wait = await _request(mobile);
+      if (mounted) setState(() => _sent = (mobile: mobile, resendIn: wait));
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e);
     } catch (_) {
-      setState(() => _error = 'Something went wrong. Please try again.');
+      if (mounted) setState(() => _error = const AuthException('Something went wrong. Please try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _submit() {
-    if (!_form.currentState!.validate()) return;
-    final repo = context.read<AppState>().repo;
-    _run(() => repo.signUp(
-          name: _name.text.trim(),
-          email: _email.text.trim(),
-          mobile: _mobile.text,
-          password: _password.text,
-          targetYear: _year,
-        ));
-  }
-
   @override
   Widget build(BuildContext context) {
+    final sent = _sent;
+    if (sent != null) {
+      return _OtpScreen(
+        title: 'Confirm your mobile number',
+        sent: sent,
+        submitLabel: 'Create Free Account',
+        onBack: () => setState(() => _sent = null),
+        onResend: () => _request(sent.mobile),
+      );
+    }
     return _AuthScaffold(
       title: 'Create your free account',
       subtitle: 'Start practising for NEET UG in under a minute.',
@@ -378,34 +428,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.name],
-                  validator: (v) => (v ?? '').trim().length < 2 ? 'Enter your name' : null,
-                ),
-                const SizedBox(height: 16),
-                const _FieldLabel('Email'),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  validator: _emailError,
+                  inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                  validator: (v) => (v ?? '').trim().length < 2 ? 'Enter your full name' : null,
                 ),
                 const SizedBox(height: 16),
                 const _FieldLabel('Mobile number'),
                 _MobileField(controller: _mobile),
                 const SizedBox(height: 16),
-                const _FieldLabel('Preparing for'),
-                _YearField(value: _year, onChanged: (y) => setState(() => _year = y)),
+                const _FieldLabel('State'),
+                _StateField(value: _state, onChanged: (s) => setState(() => _state = s)),
                 const SizedBox(height: 16),
-                const _FieldLabel('Password'),
-                _PasswordField(
-                  controller: _password,
-                  hint: 'At least 8 characters',
-                  validator: (v) => (v ?? '').length < 8 ? 'Use at least 8 characters' : null,
-                  onSubmitted: _submit,
-                ),
+                const _FieldLabel('City'),
+                _CityField(controller: _city, action: TextInputAction.done),
+                const SizedBox(height: 16),
+                const _FieldLabel('Target NEET year (optional)'),
+                _YearField(value: _year, onChanged: (y) => setState(() => _year = y)),
                 const SizedBox(height: 22),
-                _ErrorText(_error),
-                FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Create Free Account')),
+                _ErrorText(
+                  _error?.message,
+                  action: _error?.accountExists == true ? 'Log in' : null,
+                  onAction: () => context.go('/login'),
+                ),
+                FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Send OTP')),
                 const SizedBox(height: 14),
                 const _TermsLine(),
               ],
@@ -437,83 +481,7 @@ class _TermsLine extends StatelessWidget {
   }
 }
 
-// ---- Forgot password -------------------------------------------------------------------
-
-class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
-
-  @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
-}
-
-class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  bool _busy = false;
-  String? _sentTo;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    setState(() => _busy = true);
-    try {
-      await context.read<AppState>().repo.sendPasswordReset(_email.text.trim());
-      if (mounted) setState(() => _sentTo = _email.text.trim());
-    } catch (e) {
-      if (mounted) showToast(context, e is AuthException ? e.message : 'Something went wrong. Please try again.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_sentTo != null) {
-      return _AuthScaffold(
-        showBack: true,
-        title: 'Check your inbox',
-        subtitle: 'If an account exists for $_sentTo, we’ve sent a link to reset your password. It expires in 1 hour.',
-        children: [
-          FilledButton(onPressed: () => context.go('/login'), child: const Text('Back to log in')),
-          const SizedBox(height: 8),
-          TextButton(onPressed: () => setState(() => _sentTo = null), child: const Text('Use a different email')),
-        ],
-      );
-    }
-    return _AuthScaffold(
-      showBack: true,
-      title: 'Forgot your password?',
-      subtitle: 'Enter the email you signed up with and we’ll send you a reset link.',
-      children: [
-        Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _FieldLabel('Email'),
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                validator: _emailError,
-                onFieldSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 22),
-              FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Send reset link')),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ---- Complete profile (accounts without a mobile number) ----------------------------------------------
+// ---- Complete profile (accounts made before state and city were asked) -------------------------------
 
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
@@ -524,22 +492,31 @@ class CompleteProfileScreen extends StatefulWidget {
 
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _form = GlobalKey<FormState>();
-  final _mobile = TextEditingController();
-  int _year = targetYears.first;
+  late final _city = TextEditingController(text: context.read<AppState>().user?.city ?? '');
+  late String? _state = indianStates.contains(context.read<AppState>().user?.state) ? context.read<AppState>().user!.state : null;
   bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
-    _mobile.dispose();
+    _city.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    setState(() => _busy = true);
+    if (_busy || !_form.currentState!.validate()) return;
     final app = context.read<AppState>();
-    final user = await app.repo.completeProfile(mobile: _mobile.text, targetYear: _year);
-    app.setUser(user);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      app.setUser(await app.repo.completeProfile(state: _state!, city: _city.text.trim()));
+    } catch (e) {
+      if (mounted) setState(() => _error = e is AuthException ? e.message : 'Couldn’t save. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -547,19 +524,20 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final app = context.watch<AppState>();
     return _AuthScaffold(
       title: 'One more step',
-      subtitle: 'Hi ${app.user?.firstName ?? ''}, add your mobile number to finish setting up your account.',
+      subtitle: 'Hi ${app.user?.firstName ?? ''}, tell us where you study to finish setting up your account.',
       children: [
         Form(
           key: _form,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _FieldLabel('Mobile number'),
-              _MobileField(controller: _mobile),
+              const _FieldLabel('State'),
+              _StateField(value: _state, onChanged: (s) => setState(() => _state = s)),
               const SizedBox(height: 16),
-              const _FieldLabel('Preparing for'),
-              _YearField(value: _year, onChanged: (y) => setState(() => _year = y)),
+              const _FieldLabel('City'),
+              _CityField(controller: _city, action: TextInputAction.done),
               const SizedBox(height: 22),
+              _ErrorText(_error),
               FilledButton(onPressed: _busy ? null : _submit, child: _BusyLabel(_busy, 'Continue')),
               const SizedBox(height: 8),
               TextButton(onPressed: _busy ? null : app.signOut, child: const Text('Use a different account')),
@@ -572,26 +550,3 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 }
 
 // ---- Legal ----------------------------------------------------------------------------
-
-/// Placeholder until the site has its domain: the app will open the live
-/// /terms and /privacy pages from the website.
-class LegalScreen extends StatelessWidget {
-  const LegalScreen({super.key, required this.doc});
-  final String doc;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = doc == 'privacy' ? 'Privacy Policy' : 'Terms of Use';
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: const Padding(
-        padding: EdgeInsets.all(20),
-        child: EmptyState(
-          icon: Icons.description_outlined,
-          title: 'Opens from the website',
-          body: 'This page will show the same policy as the Neetora website once the domain is live.',
-        ),
-      ),
-    );
-  }
-}

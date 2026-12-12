@@ -30,7 +30,7 @@ void main() {
 
   test('an uploaded mock is graded +4 / -1 on the server and moves to results', () async {
     final repo = MockRepository(latency: Duration.zero);
-    await repo.signIn(email: 'test@example.com', password: 'password123');
+    await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
     final paper = await repo.downloadPaper('m-demo');
     Question key(String id) => sampleQuestions.firstWhere((q) => q.id == id);
     final q1 = key(paper.questions[0].id), q2 = key(paper.questions[1].id);
@@ -57,7 +57,7 @@ void main() {
 
   test('comments: post, reply to someone, reply to yourself, delete', () async {
     final repo = MockRepository(latency: Duration.zero);
-    await repo.signIn(email: 'asha@example.com', password: 'password123');
+    await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
     const qid = 'q1';
     // Locked while "Neetora Mock Test 01" (which contains q1) is open and not submitted.
     await expectLater(repo.comments(qid), throwsA(isA<DiscussionLocked>()));
@@ -80,7 +80,7 @@ void main() {
 
   test('quick test: answer, skip, finish', () async {
     final repo = MockRepository(latency: Duration.zero);
-    await repo.signIn(email: 'asha@example.com', password: 'password123');
+    await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
     final s = await repo.startQuickTest(subject: Subject.physics);
     final q = s.questions.first;
     await repo.answerQuick(s.id, q.id, {...q.correct}, 30);
@@ -96,7 +96,7 @@ void main() {
 
   test('questions in an open mock stay out of practice, quick tests and QOTD', () async {
     final repo = MockRepository(latency: Duration.zero);
-    await repo.signIn(email: 'asha@example.com', password: 'password123');
+    await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
     final paper = await repo.downloadPaper('m-demo');
     final mockIds = {for (final q in paper.questions) q.id};
     expect(mockIds.length, 8);

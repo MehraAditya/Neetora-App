@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/india.dart';
 import '../../data/repository.dart';
 import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/otp_entry.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -33,8 +36,8 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Text(u.name, style: serif(size: 22)),
                       const SizedBox(height: 2),
-                      Text(u.email, style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
-                      if (u.mobile != null) Text('+91 ${u.mobile}', style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+                      if (u.mobile != null) Text(fmtPhone(u.mobile), style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+                      if (u.hasEmail) Text(u.email, style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
                       if (u.memberSince != null) Text('Member since ${fmtDate(u.memberSince!)}', style: const TextStyle(color: BrandColors.muted, fontSize: 12.5)),
                     ],
                   ),
@@ -46,8 +49,29 @@ class ProfileScreen extends StatelessWidget {
           const _Group('Account'),
           _Menu(children: [
             _Item(icon: Icons.person_outline_rounded, label: 'Edit profile', onTap: () => _editProfile(context)),
-            _Item(icon: Icons.flag_outlined, label: 'Preparing for', value: u.targetYear != null ? 'NEET UG ${u.targetYear}' : 'Not set', onTap: () => _editProfile(context)),
-            _Item(icon: Icons.lock_outline_rounded, label: 'Change password', onTap: () => _changePassword(context)),
+            _Item(icon: Icons.flag_outlined, label: 'Target NEET year', value: u.targetYear != null ? 'NEET UG ${u.targetYear}' : 'Not decided', onTap: () => _editProfile(context)),
+            _Item(icon: Icons.alternate_email_rounded, label: 'Email', value: u.hasEmail ? u.email : 'Add', onTap: () => _editEmail(context)),
+          ]),
+          const SizedBox(height: 18),
+          const _Group('Alerts'),
+          _Menu(children: [
+            SwitchListTile(
+              value: u.emailAlerts,
+              activeThumbColor: BrandColors.brand700,
+              secondary: const Icon(Icons.mail_outline_rounded, color: BrandColors.brand700, size: 22),
+              title: const Text('Email me alerts', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              subtitle: Text(
+                u.hasEmail ? 'New mock tests, your results and news. They always show under the bell too.' : 'New mock tests, your results and news. Add your email above to get them.',
+                style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
+              ),
+              onChanged: (on) async {
+                try {
+                  app.setUser(await app.repo.setEmailAlerts(on));
+                } catch (_) {
+                  if (context.mounted) showToast(context, 'Couldn’t save. Check your connection and try again.');
+                }
+              },
+            ),
           ]),
           const SizedBox(height: 18),
           const _Group('About'),
@@ -82,7 +106,7 @@ class ProfileScreen extends StatelessWidget {
 
   Future<void> _editProfile(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _EditProfileSheet());
 
-  Future<void> _changePassword(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _ChangePasswordSheet());
+  Future<void> _editEmail(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _EmailSheet());
 
   Future<void> _deleteAccount(BuildContext context) =>
       showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _DeleteAccountSheet());
@@ -125,7 +149,11 @@ class _Item extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (value != null) Text(value!, style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+            if (value != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: Text(value!, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+              ),
             if (onTap != null) const Icon(Icons.chevron_right_rounded, color: BrandColors.brand300),
           ],
         ),
@@ -142,100 +170,181 @@ class _EditProfileSheet extends StatefulWidget {
 class _EditProfileSheetState extends State<_EditProfileSheet> {
   late final app = context.read<AppState>();
   late final name = TextEditingController(text: app.user!.name);
-  late int year = app.user!.targetYear ?? targetYears.first;
-  bool busy = false;
-
-  @override
-  void dispose() {
-    name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (name.text.trim().length < 2) return;
-    setState(() => busy = true);
-    final u = await app.repo.updateProfile(name: name.text.trim(), targetYear: year);
-    app.setUser(u);
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) => _SheetBody(
-        title: 'Edit profile',
-        children: [
-          TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<int>(
-            initialValue: year,
-            decoration: const InputDecoration(labelText: 'Preparing for'),
-            items: [for (final y in targetYears) DropdownMenuItem(value: y, child: Text('NEET UG $y'))],
-            onChanged: (v) => setState(() => year = v ?? year),
-          ),
-          const SizedBox(height: 10),
-          const Text('To change your mobile number or email, contact Neetora support.', style: TextStyle(fontSize: 12.5, color: BrandColors.muted)),
-          const SizedBox(height: 18),
-          FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save changes')),
-        ],
-      );
-}
-
-class _ChangePasswordSheet extends StatefulWidget {
-  const _ChangePasswordSheet();
-
-  @override
-  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
-}
-
-class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
-  final current = TextEditingController();
-  final next = TextEditingController();
+  late final city = TextEditingController(text: app.user!.city ?? '');
+  late String? state = indianStates.contains(app.user!.state) ? app.user!.state : null;
+  late int? year = app.user!.targetYear;
   bool busy = false;
   String? error;
 
   @override
   void dispose() {
-    current.dispose();
-    next.dispose();
+    name.dispose();
+    city.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (next.text.length < 8) {
-      setState(() => error = 'Use at least 8 characters for the new password.');
-      return;
-    }
+    if (name.text.trim().length < 2) return setState(() => error = 'Enter your full name.');
+    if (state == null) return setState(() => error = 'Choose your state.');
+    if (city.text.trim().length < 2) return setState(() => error = 'Enter your city.');
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await context.read<AppState>().repo.changePassword(current: current.text, next: next.text);
+      final u = await app.repo.updateProfile(name: name.text.trim(), state: state!, city: city.text.trim(), targetYear: year);
+      app.setUser(u);
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'Password changed.');
-    } on AuthException catch (e) {
+      showToast(context, 'Saved.');
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
         busy = false;
-        error = e.message;
+        error = e is AuthException ? e.message : 'Couldn’t save. Please try again.';
       });
     }
   }
 
   @override
-  Widget build(BuildContext context) => _SheetBody(
-        title: 'Change password',
-        children: [
-          TextField(controller: current, obscureText: true, decoration: const InputDecoration(labelText: 'Current password')),
-          const SizedBox(height: 14),
-          TextField(controller: next, obscureText: true, decoration: const InputDecoration(labelText: 'New password', hintText: 'At least 8 characters')),
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
-          const SizedBox(height: 18),
-          FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Change password')),
-        ],
-      );
+  Widget build(BuildContext context) {
+    // A year chosen earlier that is no longer offered stays selectable.
+    final years = [if (year != null && !targetYears.contains(year)) year!, ...targetYears];
+    return _SheetBody(
+      title: 'Edit profile',
+      children: [
+        TextField(
+          controller: name,
+          textCapitalization: TextCapitalization.words,
+          inputFormatters: [LengthLimitingTextInputFormatter(80)],
+          decoration: const InputDecoration(labelText: 'Full name'),
+        ),
+        const SizedBox(height: 14),
+        // The mobile number is the log-in, so it isn't edited here.
+        TextField(controller: TextEditingController(text: fmtPhone(app.user!.mobile)), enabled: false, decoration: const InputDecoration(labelText: 'Mobile number')),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: state,
+          isExpanded: true,
+          menuMaxHeight: 420,
+          decoration: const InputDecoration(labelText: 'State'),
+          items: [for (final s in indianStates) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => setState(() => state = v),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: city,
+          textCapitalization: TextCapitalization.words,
+          inputFormatters: [LengthLimitingTextInputFormatter(60)],
+          decoration: const InputDecoration(labelText: 'City'),
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<int?>(
+          initialValue: year,
+          decoration: const InputDecoration(labelText: 'Target NEET year'),
+          items: [
+            // Once a year is chosen it can be changed, not cleared.
+            if (year == null) const DropdownMenuItem(value: null, child: Text('Not decided yet')),
+            for (final y in years) DropdownMenuItem(value: y, child: Text('NEET UG $y')),
+          ],
+          onChanged: (v) => setState(() => year = v),
+        ),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
+        const SizedBox(height: 18),
+        FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save changes')),
+      ],
+    );
+  }
 }
 
-/// Deleting the account is permanent, so the server asks for the password again.
+/// Add or change the email. The new address is confirmed with a 6-digit code sent to it.
+class _EmailSheet extends StatefulWidget {
+  const _EmailSheet();
+
+  @override
+  State<_EmailSheet> createState() => _EmailSheetState();
+}
+
+class _EmailSheetState extends State<_EmailSheet> {
+  late final app = context.read<AppState>();
+  final email = TextEditingController();
+  bool busy = false;
+  String? error;
+  ({String email, int resendIn})? sent;
+
+  @override
+  void dispose() {
+    email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final address = email.text.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)) return setState(() => error = 'Enter a valid email address.');
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final wait = await app.repo.requestEmailCode(address);
+      if (mounted) setState(() => sent = (email: address, resendIn: wait));
+    } catch (e) {
+      if (mounted) setState(() => error = e is AuthException ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = app.user!.hasEmail;
+    final s = sent;
+    if (s != null) {
+      return _SheetBody(
+        title: 'Confirm your email',
+        children: [
+          OtpEntry(
+            sentTo: s.email,
+            resendIn: s.resendIn,
+            submitLabel: 'Confirm email',
+            backLabel: 'Change email',
+            onBack: () => setState(() => sent = null),
+            onResend: () => app.repo.requestEmailCode(s.email),
+            onVerify: (code) async {
+              app.setUser(await app.repo.confirmEmailCode(code));
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              showToast(context, 'Email saved.');
+            },
+          ),
+        ],
+      );
+    }
+    return _SheetBody(
+      title: has ? 'Change email' : 'Add your email',
+      children: [
+        Text(
+          has ? 'Now: ${app.user!.email}' : 'Results, scorecards and news from Neetora can be sent here.',
+          style: const TextStyle(color: BrandColors.muted, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: email,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          decoration: InputDecoration(labelText: has ? 'New email' : 'Email'),
+          onSubmitted: (_) => _send(),
+        ),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
+        const SizedBox(height: 18),
+        FilledButton(onPressed: busy ? null : _send, child: Text(busy ? 'Sending code…' : 'Send code')),
+      ],
+    );
+  }
+}
+
+/// Deleting the account is permanent. The server needs a log-in from the last 24 hours.
 class _DeleteAccountSheet extends StatefulWidget {
   const _DeleteAccountSheet();
 
@@ -244,28 +353,17 @@ class _DeleteAccountSheet extends StatefulWidget {
 }
 
 class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
-  final password = TextEditingController();
   bool busy = false;
   String? error;
 
-  @override
-  void dispose() {
-    password.dispose();
-    super.dispose();
-  }
-
   Future<void> _delete() async {
-    if (password.text.isEmpty) {
-      setState(() => error = 'Enter your password to confirm.');
-      return;
-    }
     final app = context.read<AppState>();
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await app.repo.deleteAccount(password: password.text);
+      await app.repo.deleteAccount();
       if (mounted) Navigator.pop(context);
       app.setUser(null);
     } catch (e) {
@@ -285,8 +383,6 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
             'This permanently deletes your profile, test attempts, results and analytics. It can’t be undone.',
             style: TextStyle(height: 1.45, color: BrandColors.ink),
           ),
-          const SizedBox(height: 14),
-          TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Your password')),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: BrandColors.wrong, fontWeight: FontWeight.w600))),
           const SizedBox(height: 18),
           FilledButton(

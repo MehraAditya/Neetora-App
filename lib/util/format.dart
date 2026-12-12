@@ -37,3 +37,13 @@ String clock(Duration d) {
 
 final _num = NumberFormat.decimalPattern('en_IN');
 String fmtInt(int n) => _num.format(n);
+
+/// "+919876543210" → "+91 98765 43210"; other numbers are shown as stored (same as the website).
+String fmtPhone(String? e164) {
+  if (e164 == null) return '';
+  final m = RegExp(r'^\+91(\d{5})(\d{5})$').firstMatch(e164);
+  return m == null ? e164 : '+91 ${m[1]} ${m[2]}';
+}
+
+/// The ten digits a student types after "+91". Empty for numbers from other countries.
+String phoneDigits(String? e164) => RegExp(r'^\+91(\d{10})$').firstMatch(e164 ?? '')?.group(1) ?? '';

@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Lets a profile build (fast, never published) talk to a local development server
+         over plain http, as the debug build can. The release build stays https-only. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

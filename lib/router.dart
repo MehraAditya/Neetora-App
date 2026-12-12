@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'data/models.dart';
+import 'screens/alerts/alerts_screen.dart';
 import 'screens/analytics/analytics_screen.dart';
 import 'screens/auth/auth_screens.dart';
 import 'screens/auth/splash_screen.dart';
@@ -9,6 +10,7 @@ import 'exam/offline_session.dart';
 import 'screens/exam/exam_screen.dart';
 import 'screens/exam/submitted_screen.dart';
 import 'screens/home/dashboard_screen.dart';
+import 'screens/profile/legal_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/practice/practice_screens.dart';
 import 'screens/quick/quick_session_screen.dart';
@@ -22,7 +24,7 @@ import 'screens/tests/test_instructions_screen.dart';
 import 'screens/tests/tests_screen.dart';
 import 'state/app_state.dart';
 
-const _authPaths = {'/login', '/signup', '/forgot-password'};
+const _authPaths = {'/login', '/signup'};
 
 GoRouter buildRouter(AppState app) => GoRouter(
       initialLocation: '/splash',
@@ -40,7 +42,6 @@ GoRouter buildRouter(AppState app) => GoRouter(
         GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
-        GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
         GoRoute(path: '/complete-profile', builder: (_, _) => const CompleteProfileScreen()),
         GoRoute(path: '/legal/:doc', builder: (_, s) => LegalScreen(doc: s.pathParameters['doc']!)),
         StatefulShellRoute.indexedStack(
@@ -54,6 +55,7 @@ GoRouter buildRouter(AppState app) => GoRouter(
           ],
         ),
         GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+        GoRoute(path: '/alerts', builder: (_, _) => const AlertsScreen()),
         GoRoute(path: '/test/:id', builder: (_, s) => TestInstructionsScreen(testId: s.pathParameters['id']!)),
         GoRoute(
           path: '/exam/:testId',

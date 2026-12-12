@@ -13,19 +13,61 @@ enum Subject {
 }
 
 class UserProfile {
-  const UserProfile({required this.name, required this.email, this.mobile, this.targetYear, this.memberSince});
+  const UserProfile({required this.name, this.email = '', this.mobile, this.state, this.city, this.targetYear, this.memberSince, this.emailAlerts = true});
   final String name;
+
+  /// Empty until the student adds one on their profile.
   final String email;
+
+  /// The log-in: +91XXXXXXXXXX.
   final String? mobile;
+  final String? state;
+  final String? city;
   final int? targetYear;
   final DateTime? memberSince;
 
+  /// Alert emails (new mocks, results, news) are on until the student switches them off.
+  final bool emailAlerts;
+
   String get firstName => name.trim().split(' ').first;
   String get initial => name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
-  bool get profileComplete => mobile != null && mobile!.isNotEmpty;
+  bool get hasEmail => email.isNotEmpty;
 
-  UserProfile copyWith({String? name, String? mobile, int? targetYear}) =>
-      UserProfile(name: name ?? this.name, email: email, mobile: mobile ?? this.mobile, targetYear: targetYear ?? this.targetYear, memberSince: memberSince);
+  /// Accounts made before state and city were asked at sign-up give them on their next visit.
+  bool get profileComplete => (state ?? '').isNotEmpty && (city ?? '').isNotEmpty;
+
+  UserProfile copyWith({String? name, String? email, String? mobile, String? state, String? city, int? targetYear, bool? emailAlerts}) => UserProfile(
+        name: name ?? this.name,
+        email: email ?? this.email,
+        mobile: mobile ?? this.mobile,
+        state: state ?? this.state,
+        city: city ?? this.city,
+        targetYear: targetYear ?? this.targetYear,
+        memberSince: memberSince,
+        emailAlerts: emailAlerts ?? this.emailAlerts,
+      );
+}
+
+/// One alert: news from Neetora, a new mock test, or a declared result.
+class AppAlert {
+  const AppAlert({required this.id, required this.kind, required this.title, required this.body, this.link, required this.createdAt, required this.unread});
+  final String id;
+
+  /// "news", "mock" or "result".
+  final String kind;
+  final String title;
+  final String body;
+
+  /// A page of the website, e.g. "/tests".
+  final String? link;
+  final DateTime createdAt;
+  final bool unread;
+}
+
+class AlertsData {
+  const AlertsData({required this.unread, required this.alerts});
+  final int unread;
+  final List<AppAlert> alerts;
 }
 
 class Chapter {

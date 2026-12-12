@@ -40,27 +40,25 @@ class ApiRepository implements Repository {
   Future<dynamic> _get(String path, {Map<String, String?>? query}) => _call('GET', path, query: query);
   Future<dynamic> _post(String path, [Object? body]) => _call('POST', path, body: body ?? const <String, Object?>{});
 
-  /// A call to Better Auth. Errors become [AuthException].
+  /// A call to Better Auth. Errors become [AuthException] with the server's own wording.
   Future<dynamic> _authCall(String path, [Map<String, Object?> body = const {}]) async {
     try {
       return await _api.send('POST', '$_auth/$path', body: body);
     } on NetworkException {
       throw const AuthException(NetworkException.text);
     } on ApiException catch (e) {
-      throw AuthException(_authMessage(e));
+      throw AuthException(_authMessage(e), e.code);
     }
   }
 
   static String _authMessage(ApiException e) => switch (e.code) {
-        'INVALID_EMAIL_OR_PASSWORD' => 'Wrong email or password.',
-        'EMAIL_NOT_VERIFIED' => 'Please confirm your email first. We’ve sent you a link; open it, then log in.',
-        'USER_ALREADY_EXISTS' || 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' => 'An account with this email already exists. Log in instead.',
-        'INVALID_PASSWORD' => 'That password is wrong.',
-        'PASSWORD_TOO_SHORT' => 'Use at least 8 characters for the password.',
-        'PASSWORD_TOO_LONG' => 'That password is too long.',
-        'INVALID_EMAIL' => 'Enter a valid email address.',
-        _ => e.status == 429 ? 'Too many attempts. Please wait a minute and try again.' : e.message,
+        // Deleting an account needs a log-in from the last day.
+        'SESSION_EXPIRED' => 'For your safety, log out and log in again, then delete your account.',
+        null when e.status == 429 => 'Too many attempts. Please wait a minute and try again.',
+        _ => e.message,
       };
+
+  static int _resendIn(dynamic j) => (j is Map ? (j['resendIn'] as num?)?.toInt() : null) ?? otpResendSeconds;
 
   // ---- Auth -----------------------------------------------------------------------------
 
@@ -108,67 +106,57 @@ class ApiRepository implements Repository {
   }
 
   @override
-  Future<UserProfile> signIn({required String email, required String password}) async {
+  Future<int> requestLoginOtp(String mobile) async => _resendIn(await _authCall('student/send-otp', {'phone': mobile, 'mode': 'login'}));
+
+  @override
+  Future<int> requestSignUpOtp({required String name, required String mobile, required String state, required String city, int? targetYear}) async =>
+      _resendIn(await _authCall('student/send-otp', {
+        'phone': mobile,
+        'mode': 'signup',
+        'name': name,
+        'state': state,
+        'city': city,
+        'targetYear': ?targetYear,
+      }));
+
+  @override
+  Future<UserProfile> verifyOtp({required String mobile, required String code}) async {
     await _api.setToken(null);
-    await _authCall('sign-in/email', {'email': email, 'password': password});
+    await _authCall('student/verify-otp', {'phone': mobile, 'code': code});
     if (await _api.token() == null) throw const AuthException('Couldn’t log you in. Please try again.');
     return _fetchProfile();
   }
 
   @override
-  Future<UserProfile> signUp({required String name, required String email, required String mobile, required String password, int? targetYear}) async {
-    await _api.setToken(null);
-    await _authCall('sign-up/email', {
-      'name': name,
-      'email': email,
-      'password': password,
-      'phone': mobile,
-      'targetYear': ?targetYear,
-      'callbackURL': '/email-verified',
-    });
-    // The server sends a confirmation link first; the token comes with the first log-in after that.
-    if (await _api.token() == null) throw EmailConfirmationSent(email);
+  Future<UserProfile> completeProfile({required String state, required String city}) async {
+    await _authCall('update-user', {'state': state, 'city': city});
     return _fetchProfile();
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
-    try {
-      await _api.send('POST', '$_auth/request-password-reset', body: {'email': email, 'redirectTo': '/reset-password'});
-    } on NetworkException {
-      throw const AuthException(NetworkException.text);
-    } on ApiException catch (e) {
-      // Never says whether an email is registered; only a rate limit is worth showing.
-      if (e.status == 429) throw const AuthException('Too many attempts. Please wait a minute and try again.');
-    }
-  }
-
-  @override
-  Future<UserProfile> completeProfile({required String mobile, int? targetYear}) async {
-    await _authCall('update-user', {'phone': mobile, 'targetYear': ?targetYear});
+  Future<UserProfile> updateProfile({required String name, required String state, required String city, int? targetYear}) async {
+    await _authCall('update-user', {'name': name, 'state': state, 'city': city, 'targetYear': ?targetYear});
     return _fetchProfile();
   }
 
   @override
-  Future<UserProfile> updateProfile({required String name, int? targetYear}) async {
-    await _authCall('update-user', {'name': name, 'targetYear': ?targetYear});
+  Future<UserProfile> setEmailAlerts(bool on) async {
+    await _authCall('update-user', {'emailAlerts': on});
     return _fetchProfile();
   }
 
   @override
-  Future<void> changePassword({required String current, required String next}) async {
-    try {
-      await _api.send('POST', '$_auth/change-password', body: {'currentPassword': current, 'newPassword': next, 'revokeOtherSessions': true});
-    } on NetworkException {
-      throw const AuthException(NetworkException.text);
-    } on ApiException catch (e) {
-      throw AuthException(e.code == 'INVALID_PASSWORD' ? 'Your current password is wrong.' : _authMessage(e));
-    }
+  Future<int> requestEmailCode(String email) async => _resendIn(await _authCall('student/email/send-code', {'email': email}));
+
+  @override
+  Future<UserProfile> confirmEmailCode(String code) async {
+    await _authCall('student/email/verify', {'code': code});
+    return _fetchProfile();
   }
 
   @override
-  Future<void> deleteAccount({required String password}) async {
-    await _authCall('delete-user', {'password': password});
+  Future<void> deleteAccount() async {
+    await _authCall('delete-user');
     await _clearSession();
   }
 
@@ -204,6 +192,29 @@ class ApiRepository implements Repository {
 
   @override
   Future<Streak> streak() async => _streak(await _get('streak') as Map<String, dynamic>);
+
+  @override
+  Future<AlertsData> alerts() async {
+    final j = await _get('alerts') as Map<String, dynamic>;
+    return AlertsData(
+      unread: (j['unread'] as num?)?.toInt() ?? 0,
+      alerts: [
+        for (final a in (j['alerts'] as List).cast<Map<String, dynamic>>())
+          AppAlert(
+            id: a['id'] as String,
+            kind: a['kind'] as String? ?? 'news',
+            title: a['title'] as String? ?? '',
+            body: a['body'] as String? ?? '',
+            link: a['link'] as String?,
+            createdAt: _date(a['createdAt']) ?? DateTime.now(),
+            unread: a['unread'] == true,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markAlertsSeen() async => _post('alerts/seen');
 
   @override
   Future<QotdAnswer> answerQotd(Set<int> selected) async => _qotdAnswer(await _post('qotd/answer', {'selected': _letters(selected)}) as Map<String, dynamic>);
@@ -503,8 +514,11 @@ class ApiRepository implements Repository {
         name: j['name'] as String? ?? '',
         email: j['email'] as String? ?? '',
         mobile: j['mobile'] as String?,
+        state: j['state'] as String?,
+        city: j['city'] as String?,
         targetYear: (j['targetYear'] as num?)?.toInt(),
         memberSince: _date(j['memberSince']),
+        emailAlerts: j['emailAlerts'] != false,
       );
 
   static Question _question(Map<String, dynamic> j) => Question(

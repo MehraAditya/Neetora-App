@@ -71,6 +71,16 @@ class _NeetoraAppState extends State<NeetoraApp> with WidgetsBindingObserver {
           theme: buildTheme(),
           color: BrandColors.brand700,
           routerConfig: _router,
+          scrollBehavior: const _SmoothScroll(),
         ),
       );
+}
+
+/// Every list glides and settles softly (with a small bounce at the ends) instead of
+/// stopping dead, on all screens.
+class _SmoothScroll extends MaterialScrollBehavior {
+  const _SmoothScroll();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }

@@ -29,7 +29,7 @@ class AppShell extends StatelessWidget {
         title: GestureDetector(onTap: () => shell.goBranch(0), child: const Logo(size: 30)),
         actions: [
           const _StreakChip(),
-          const SizedBox(width: 4),
+          const _AlertsBell(),
           IconButton(
             tooltip: 'Profile',
             onPressed: () => context.push('/profile'),
@@ -51,6 +51,61 @@ class AppShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bell, with the number of unread alerts. Checked when the app opens, when it comes back
+/// to the front, and after the alerts screen closes.
+class _AlertsBell extends StatefulWidget {
+  const _AlertsBell();
+
+  @override
+  State<_AlertsBell> createState() => _AlertsBellState();
+}
+
+class _AlertsBellState extends State<_AlertsBell> with WidgetsBindingObserver {
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check() async {
+    try {
+      final data = await context.read<AppState>().repo.alerts();
+      if (mounted) setState(() => _unread = data.unread);
+    } catch (_) {
+      // Offline: the bell keeps its last count.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: _unread > 0 ? 'Alerts: $_unread new' : 'Alerts',
+        onPressed: () async {
+          await context.push('/alerts');
+          if (mounted) setState(() => _unread = 0);
+        },
+        icon: Badge(
+          isLabelVisible: _unread > 0,
+          backgroundColor: BrandColors.brand700,
+          label: Text(_unread > 9 ? '9+' : '$_unread'),
+          child: const Icon(Icons.notifications_none_rounded, color: BrandColors.ink),
+        ),
+      );
 }
 
 class _StreakChip extends StatelessWidget {

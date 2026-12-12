@@ -73,7 +73,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setUser(UserProfile? u) {
-    final changed = u?.email != user?.email;
+    final changed = u?.mobile != user?.mobile;
     user = u;
     if (changed) _loadSaved();
     _authChanged();

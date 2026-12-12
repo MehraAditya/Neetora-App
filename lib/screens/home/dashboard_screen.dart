@@ -42,8 +42,6 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             if (running != null) ...[_ResumeBanner(testId: running.testId, title: running.title), const SizedBox(height: 14)],
-            _StreakCard(streak: d.streak),
-            const SizedBox(height: 14),
             if (d.qotd != null)
               _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
             else
@@ -128,92 +126,6 @@ class _ResumeBanner extends StatelessWidget {
           child: const Text('Resume'),
         ),
       ],
-    ),
-  );
-}
-
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({required this.streak});
-  final Streak streak;
-
-  // Same wording as the website's streak card.
-  String get _title => streak.activeToday
-      ? '${streak.current}-day streak!'
-      : streak.current > 0
-      ? 'Keep your streak alive'
-      : streak.longest > 0
-      ? 'Start a new streak today'
-      : 'Start your streak';
-
-  String get _subtitle => streak.activeToday
-      ? '${streak.answersToday} question${streak.answersToday == 1 ? '' : 's'} answered today. Come back tomorrow to make it ${streak.current + 1}.'
-      : streak.current > 0
-      ? '⌛ Answer one question before midnight to keep your ${streak.current}-day streak.'
-      : 'Answer any question — Question of the Day, a Quick Test or practice — to light the flame.';
-
-  @override
-  Widget build(BuildContext context) {
-    final today = istNow(); // streak days follow India time, like the website
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    return AppCard(
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: streak.activeToday ? const Color(0xFFFFEEDD) : BrandColors.cream200, borderRadius: BorderRadius.circular(14)),
-            child: Icon(Icons.local_fire_department_rounded, size: 28, color: streak.activeToday ? const Color(0xFFE8590C) : BrandColors.brand300),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                const SizedBox(height: 2),
-                Text(_subtitle, style: const TextStyle(fontSize: 12.5, color: BrandColors.muted, height: 1.35)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    for (var i = 0; i < 7; i++) ...[
-                      _DayDot(
-                        letter: letters[today.subtract(Duration(days: 6 - i)).weekday - 1],
-                        on: streak.lastSevenDays[i],
-                        today: i == 6,
-                      ),
-                      if (i < 6) const SizedBox(width: 6),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DayDot extends StatelessWidget {
-  const _DayDot({required this.letter, required this.on, required this.today});
-  final String letter;
-  final bool on;
-  final bool today;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 24,
-    height: 24,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: on ? BrandColors.brand700 : Colors.white,
-      shape: BoxShape.circle,
-      border: Border.all(color: on ? BrandColors.brand700 : (today ? BrandColors.brand400 : BrandColors.line), width: today && !on ? 1.6 : 1),
-    ),
-    child: Text(
-      letter,
-      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BrandColors.muted),
     ),
   );
 }
@@ -359,9 +271,9 @@ class _NoteCard extends StatelessWidget {
         if (note == null)
           const Text('No note today. Check back tomorrow.', style: TextStyle(color: BrandColors.muted))
         else ...[
-          Text(note!.title, style: serif(size: 20, height: 1.2)),
+          QText(note!.title, style: serif(size: 20, height: 1.2)),
           const SizedBox(height: 6),
-          Text(note!.body, style: const TextStyle(height: 1.55, fontSize: 14.5)),
+          QText(note!.body, style: const TextStyle(height: 1.55, fontSize: 14.5)),
         ],
       ],
     ),

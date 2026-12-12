@@ -3,9 +3,10 @@
 //   flutter test test/api_live_test.dart --dart-define=API_TEST_URL=http://localhost:3000
 //
 // Use a development server only: it signs up a throwaway student, answers questions as that
-// student and deletes the account at the end. Where the server asks new students to confirm
-// their email, the first run stops after sign-up: open the link the server printed, then run
-// again with the same --dart-define=API_TEST_EMAIL=… and --dart-define=API_TEST_PASSWORD=….
+// student and deletes the account at the end. Sign-up needs the 6-digit code, which a
+// development server prints to its console ("[sms] Your Neetora code is …"), so it takes two runs:
+// the first asks for the code and stops; run again within five minutes with
+// --dart-define=API_TEST_MOBILE=<the number it printed> --dart-define=API_TEST_OTP=<the code>.
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +17,8 @@ import 'package:neetora/data/models.dart';
 import 'package:neetora/data/repository.dart';
 
 const _url = String.fromEnvironment('API_TEST_URL');
-const _email = String.fromEnvironment('API_TEST_EMAIL');
-const _password = String.fromEnvironment('API_TEST_PASSWORD');
+const _mobile = String.fromEnvironment('API_TEST_MOBILE');
+const _otp = String.fromEnvironment('API_TEST_OTP');
 
 void main() {
   test('every feature works against the server', skip: _url.isEmpty ? 'no API_TEST_URL' : false, timeout: const Timeout(Duration(minutes: 5)), () async {
@@ -25,44 +26,45 @@ void main() {
     final repo = ApiRepository(store: store, baseUrl: _url);
     final r = Random();
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final email = _email.isEmpty ? 'app-test-$stamp@example.com' : _email;
-    final mobile = '98${List.generate(8, (_) => r.nextInt(10)).join()}';
-    final password = _password.isEmpty ? 'Tmp-${r.nextInt(1 << 32)}-${r.nextInt(1 << 32)}' : _password;
-    final password2 = '$password-2';
+    // 90000xxxxx: a block no real number is likely to be in.
+    final mobile = _mobile.isEmpty ? '90000${List.generate(5, (_) => r.nextInt(10)).join()}' : _mobile;
     var deleted = false;
 
     try {
       // ---- Account
       expect(await repo.restoreSession(), isNull);
-      UserProfile me;
-      try {
-        me = await repo.signIn(email: email, password: password); // second run: email confirmed
-      } on AuthException {
-        try {
-          me = await repo.signUp(name: 'App Test', email: email, mobile: mobile, password: password, targetYear: 2027);
-        } on EmailConfirmationSent {
-          await expectLater(repo.signIn(email: email, password: password), throwsA(isA<AuthException>()));
-          expect(await repo.restoreSession(), isNull);
-          deleted = true; // nothing to clean up from here: the account can't be opened yet
-          markTestSkipped('Signed up $email. Confirm the email, then run again with the same email and password.');
-          return;
-        }
+      await expectLater(repo.requestLoginOtp(mobile), throwsA(isA<AuthException>().having((e) => e.noAccount, 'noAccount', isTrue)), reason: 'no account yet');
+      if (_otp.isEmpty) {
+        await repo.requestSignUpOtp(name: 'App Test', mobile: mobile, state: 'Rajasthan', city: 'Jaipur', targetYear: 2027);
+        deleted = true; // nothing to clean up: the account exists only once the code is entered
+        markTestSkipped('Code sent to $mobile. Read it from the server console, then run again with API_TEST_MOBILE=$mobile and API_TEST_OTP=<code>.');
+        return;
       }
-      expect(me.email, email);
+      await expectLater(repo.verifyOtp(mobile: mobile, code: _otp == '000000' ? '111111' : '000000'), throwsA(isA<AuthException>()), reason: 'a wrong code');
+      final me = await repo.verifyOtp(mobile: mobile, code: _otp);
+      expect(me.mobile, '+91$mobile');
+      expect(me.hasEmail, isFalse);
+      expect(me.state, 'Rajasthan');
+      expect(me.city, 'Jaipur');
       expect(me.profileComplete, isTrue);
       expect(me.targetYear, 2027);
+      await expectLater(
+        repo.requestSignUpOtp(name: 'App Test', mobile: mobile, state: 'Goa', city: 'Panaji'),
+        throwsA(isA<AuthException>().having((e) => e.accountExists, 'accountExists', isTrue)),
+      );
 
       // A new launch finds the same student from the stored token.
       final again = await ApiRepository(store: store, baseUrl: _url).restoreSession();
-      expect(again?.email, email);
+      expect(again?.mobile, '+91$mobile');
 
-      final renamed = await repo.updateProfile(name: 'App Tester', targetYear: 2028);
+      final renamed = await repo.updateProfile(name: 'App Tester', state: 'Goa', city: 'Panaji', targetYear: 2028);
+      expect(renamed.state, 'Goa');
       expect(renamed.name, 'App Tester');
       expect(renamed.targetYear, 2028);
 
       // ---- Home
       final d = await repo.dashboard();
-      expect(d.user.email, email);
+      expect(d.user.mobile, '+91$mobile');
       expect(d.streak.lastSevenDays.length, 7);
       expect((await repo.streak()).current, d.streak.current);
       if (d.qotd != null && d.qotdAnswer == null) {
@@ -187,32 +189,18 @@ void main() {
         }
       }
 
-      // ---- Password, sign-out, sign-in
-      await expectLater(repo.changePassword(current: 'not-my-password', next: password2), throwsA(isA<AuthException>()));
-      await repo.changePassword(current: password, next: password2);
-      expect((await repo.dashboard()).user.email, email, reason: 'still signed in after changing the password');
-      await repo.signOut();
-      expect(await repo.restoreSession(), isNull);
-      await expectLater(repo.dashboard(), throwsA(isA<RepoException>()));
-      await expectLater(repo.signIn(email: email, password: password), throwsA(isA<AuthException>()));
-      expect((await repo.signIn(email: email, password: password2)).email, email);
-
-      // ---- Delete
-      await expectLater(repo.deleteAccount(password: 'not-my-password'), throwsA(isA<AuthException>()));
-      await repo.deleteAccount(password: password2);
+      // ---- Delete (allowed: the log-in is minutes old), then nothing is left
+      await repo.deleteAccount();
       deleted = true;
       expect(await repo.restoreSession(), isNull);
-      await expectLater(repo.signIn(email: email, password: password2), throwsA(isA<AuthException>()));
+      await expectLater(repo.dashboard(), throwsA(isA<RepoException>()));
+      await expectLater(repo.requestLoginOtp(mobile), throwsA(isA<AuthException>()));
     } finally {
       // Never leave the throwaway student behind.
       if (!deleted) {
-        for (final p in [password2, password]) {
-          try {
-            await repo.signIn(email: email, password: p);
-            await repo.deleteAccount(password: p);
-            break;
-          } catch (_) {}
-        }
+        try {
+          await repo.deleteAccount();
+        } catch (_) {}
       }
     }
   });

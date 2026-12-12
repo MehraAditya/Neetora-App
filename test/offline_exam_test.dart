@@ -37,7 +37,7 @@ class FakeDevice implements DeviceGuard {
 
 Future<(MockRepository, OfflineExams, FakeDevice)> setup() async {
   final repo = MockRepository(latency: Duration.zero);
-  await repo.signIn(email: 'asha@example.com', password: 'password123');
+  await repo.verifyOtp(mobile: '9876543210', code: MockRepository.sampleOtp);
   final device = FakeDevice()..online(); // the paper is fetched while online
   final exams = OfflineExams(repo: repo, store: ExamStore(MemoryBackend()), device: device);
   return (repo, exams, device);
