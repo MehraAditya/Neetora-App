@@ -30,6 +30,32 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Links to the website open the app when it is installed (Android App Links).
+                 Android checks https://neetora.com/.well-known/assetlinks.json, which names this
+                 app and its signing key. Only student pages are listed, so /admin and anything
+                 else stay in the browser. lib/router.dart turns each web path into its screen. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="neetora.com"/>
+                <data android:path="/"/>
+                <data android:path="/login"/>
+                <data android:path="/signup"/>
+                <data android:path="/dashboard"/>
+                <data android:path="/quick-test"/>
+                <data android:path="/tests"/>
+                <data android:path="/practice"/>
+                <data android:path="/analytics"/>
+                <data android:path="/revision"/>
+                <data android:path="/profile"/>
+                <data android:path="/alerts"/>
+                <data android:path="/privacy"/>
+                <data android:path="/terms"/>
+                <data android:pathPrefix="/tests/"/>
+                <data android:pathPrefix="/results/"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -39,6 +39,16 @@ GoRouter buildRouter(AppState app) => GoRouter(
         return null;
       },
       routes: [
+        // The website's addresses, for links to neetora.com that open the app (the list of
+        // addresses is in AndroidManifest.xml). Each one goes to the screen that matches it.
+        GoRoute(path: '/', redirect: (_, _) => '/home'),
+        GoRoute(path: '/dashboard', redirect: (_, _) => '/home'),
+        GoRoute(path: '/quick-test', redirect: (_, _) => '/quick'),
+        GoRoute(path: '/tests', redirect: (_, _) => '/mocks'),
+        GoRoute(path: '/tests/:id', redirect: (_, s) => '/test/${s.pathParameters['id']}'),
+        GoRoute(path: '/results/:id', redirect: (_, s) => '/result/${s.pathParameters['id']}'),
+        GoRoute(path: '/privacy', redirect: (_, _) => '/legal/privacy'),
+        GoRoute(path: '/terms', redirect: (_, _) => '/legal/terms'),
         GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
