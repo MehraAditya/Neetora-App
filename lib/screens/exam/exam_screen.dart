@@ -26,16 +26,14 @@ class ExamScreen extends StatefulWidget {
   State<ExamScreen> createState() => _ExamScreenState();
 }
 
-/// Full-length tests run in full screen (status and navigation bars hidden)
-/// and locked to portrait. Both are restored when the exam closes.
+/// Full-length tests run in full screen (status and navigation bars hidden); the bars come
+/// back when the exam closes. The whole app is already locked to portrait (main.dart).
 void _enterExamMode() {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 }
 
 void _exitExamMode() {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setPreferredOrientations(const []); // back to the device's setting
 }
 
 class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {

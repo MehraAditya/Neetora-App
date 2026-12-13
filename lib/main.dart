@@ -14,6 +14,8 @@ import 'theme/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // The app is laid out for an upright phone: it stays upright even with auto-rotate on.
+  SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
