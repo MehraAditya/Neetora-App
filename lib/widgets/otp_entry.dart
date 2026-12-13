@@ -8,6 +8,17 @@ import '../theme/colors.dart';
 
 const _codeLength = 6;
 
+/// A wait this long means the day's codes are used up: no countdown is shown.
+const _limitSeconds = 60 * 60;
+
+/// What the resend line says while waiting: "45s" under a minute, then "1:30"; past an hour
+/// the day's codes are used up.
+String resendWaitText(int seconds) {
+  if (seconds > _limitSeconds) return 'No more codes today. Try again after 24 hours.';
+  if (seconds < 60) return 'Resend code in ${seconds}s';
+  return 'Resend code in ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
 /// What the mobile-number box keeps as the student types or pastes (same rules as the website):
 /// digits only, never more than ten; the first digit must be 6, 7, 8 or 9; once ten digits are
 /// in, further typing changes nothing; a pasted longer number (+91 98765 43210, 09876543210)
@@ -192,9 +203,11 @@ class _OtpEntryState extends State<OtpEntry> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (_wait > 0)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('Resend code in ${_wait}s', style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(resendWaitText(_wait), style: const TextStyle(color: BrandColors.muted, fontSize: 13.5)),
+                  ),
                 )
               else
                 TextButton(onPressed: _busy ? null : _resend, child: const Text('Resend code')),

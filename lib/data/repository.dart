@@ -109,6 +109,8 @@ class AuthException implements Exception {
 }
 
 /// Seconds a student waits before asking for another code, when the server doesn't say.
+/// The wait before the first resend. The server sends the real wait with every code: it grows to
+/// 1 minute, 2 minutes and 30 minutes, and after the fourth resend nothing is sent for 24 hours.
 const otpResendSeconds = 30;
 
 /// A failed request with a message that can be shown to the student as is.
