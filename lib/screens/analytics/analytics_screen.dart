@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/models.dart';
 import '../../theme/colors.dart';
 import '../../util/format.dart';
+import '../../widgets/adaptive.dart';
 import '../../widgets/common.dart';
 import '../../widgets/mock_row.dart';
 
@@ -14,45 +15,72 @@ class AnalyticsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Loader<Analytics>(
         load: (app) => app.repo.analytics(),
-        builder: (context, a, reload) => RefreshIndicator(
-          color: BrandColors.brand700,
-          onRefresh: reload,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
-              const PageHeading('Your analytics', subtitle: 'Built from every submitted test and practice answer.'),
-              if (a.questionsSolved == 0)
-                const EmptyState(title: 'Nothing to analyse yet', body: 'Take a mock test or practise a chapter and your progress will show up here.', icon: Icons.insights_outlined)
-              else ...[
-                TileGrid(children: [
-                  StatTile(label: 'Tests taken', value: '${a.testsTaken}'),
-                  StatTile(label: 'Best score', value: a.testsTaken == 0 ? '—' : '${fmtMarks(a.bestScore)}/${fmtMarks(a.bestScoreMax)}'),
-                  StatTile(label: 'Overall accuracy', value: '${a.accuracy}%'),
-                  StatTile(label: 'Avg. time / question', value: '${a.avgSecondsPerQuestion}s'),
-                ]),
-                const SizedBox(height: 22),
-                const SectionTitle('Score trend'),
-                AppCard(
-                  padding: const EdgeInsets.fromLTRB(8, 18, 18, 10),
-                  child: a.trend.length < 2
-                      ? const Padding(padding: EdgeInsets.all(16), child: Text('Take a mock test to see your score trend.', style: TextStyle(color: BrandColors.muted)))
-                      : SizedBox(height: 190, child: _TrendChart(points: a.trend)),
-                ),
-                const SizedBox(height: 22),
-                const SectionTitle('Accuracy by subject'),
-                AppCard(
-                  child: Column(children: [for (final s in Subject.values) _SubjectBar(subject: s, pct: a.subjectAccuracy[s] ?? 0)]),
-                ),
-                const SizedBox(height: 22),
-                const SectionTitle('Needs attention'),
-                _ChapterList(chapters: a.weakest.take(5).toList(), caption: 'Lowest accuracy (at least 2 answers)', weak: true),
-                const SizedBox(height: 22),
-                const SectionTitle('Strongest chapters'),
-                _ChapterList(chapters: a.strongest.take(5).toList(), caption: 'Highest accuracy (at least 2 answers)', weak: false),
-              ],
+        builder: (context, a, reload) {
+          final wide = context.isWide;
+          final tiles = TileGrid(columns: wide ? 4 : 2, children: [
+            StatTile(label: 'Tests taken', value: '${a.testsTaken}'),
+            StatTile(label: 'Best score', value: a.testsTaken == 0 ? '—' : '${fmtMarks(a.bestScore)}/${fmtMarks(a.bestScoreMax)}'),
+            StatTile(label: 'Overall accuracy', value: '${a.accuracy}%'),
+            StatTile(label: 'Avg. time / question', value: '${a.avgSecondsPerQuestion}s'),
+          ]);
+          final trend = [
+            const SectionTitle('Score trend'),
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(8, 18, 18, 10),
+              child: a.trend.length < 2
+                  ? const Padding(padding: EdgeInsets.all(16), child: Text('Take a mock test to see your score trend.', style: TextStyle(color: BrandColors.muted)))
+                  : SizedBox(height: wide ? 240 : 190, child: _TrendChart(points: a.trend)),
+            ),
+          ];
+          final subjects = [
+            const SectionTitle('Accuracy by subject'),
+            AppCard(
+              child: Column(children: [for (final s in Subject.values) _SubjectBar(subject: s, pct: a.subjectAccuracy[s] ?? 0)]),
+            ),
+          ];
+          final weak = [
+            const SectionTitle('Needs attention'),
+            _ChapterList(chapters: a.weakest.take(5).toList(), caption: 'Lowest accuracy (at least 2 answers)', weak: true),
+          ];
+          final strong = [
+            const SectionTitle('Strongest chapters'),
+            _ChapterList(chapters: a.strongest.take(5).toList(), caption: 'Highest accuracy (at least 2 answers)', weak: false),
+          ];
+          const gap = SizedBox(height: 22);
+          final body = [
+            const PageHeading('Your analytics', subtitle: 'Built from every submitted test and practice answer.'),
+            if (a.questionsSolved == 0)
+              const EmptyState(title: 'Nothing to analyse yet', body: 'Take a mock test or practise a chapter and your progress will show up here.', icon: Icons.insights_outlined)
+            else if (wide) ...[
+              // iPad in landscape: the four tiles in one row, then pairs of sections side by side.
+              tiles,
+              gap,
+              TwoColumns(leftFlex: 3, rightFlex: 2, left: trend, right: subjects),
+              gap,
+              TwoColumns(left: weak, right: strong),
+            ] else ...[
+              tiles,
+              gap,
+              ...trend,
+              gap,
+              ...subjects,
+              gap,
+              ...weak,
+              gap,
+              ...strong,
             ],
-          ),
-        ),
+          ];
+          return RefreshIndicator(
+            color: BrandColors.brand700,
+            onRefresh: reload,
+            child: ListView(
+              padding: wide ? const EdgeInsets.fromLTRB(24, 12, 24, 32) : const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              children: wide
+                  ? [ReadableWidth(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body))]
+                  : body,
+            ),
+          );
+        },
       );
 }
 

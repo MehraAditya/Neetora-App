@@ -11,11 +11,13 @@ import 'router.dart';
 import 'state/app_state.dart';
 import 'theme/colors.dart';
 import 'theme/theme.dart';
+import 'widgets/adaptive.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // The app is laid out for an upright phone: it stays upright even with auto-rotate on.
-  SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+  // Phones stay upright even with auto-rotate on; iPads (and other tablets) turn freely and the
+  // key screens switch to a wide layout in landscape.
+  SystemChrome.setPreferredOrientations(allowedOrientations(screenSize(WidgetsBinding.instance.platformDispatcher)));
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,

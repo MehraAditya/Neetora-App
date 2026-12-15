@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
+import '../../widgets/adaptive.dart';
 import '../../widgets/common.dart';
 import '../../widgets/discussion.dart';
 import '../../widgets/mock_row.dart';
@@ -28,68 +29,101 @@ class DashboardScreen extends StatelessWidget {
       final (d, local) = data;
       // A mock started on this phone and not submitted yet.
       final running = local.values.where((s) => s.started && !s.submitted).firstOrNull;
+      final greeting = [
+        Text('Hi ${d.user.firstName} 👋', style: serif(size: 30)),
+        const SizedBox(height: 2),
+        Text(
+          '${d.user.targetYear != null ? 'NEET UG ${d.user.targetYear} · ' : ''}${fmtDayLong(DateTime.now())}',
+          style: const TextStyle(color: BrandColors.muted, fontSize: 13.5),
+        ),
+        const SizedBox(height: 18),
+        if (running != null) ...[_ResumeBanner(testId: running.testId, title: running.title), const SizedBox(height: 14)],
+      ];
+      final today = [
+        if (d.qotd != null)
+          _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
+        else
+          const EmptyState(title: 'Question of the Day', body: 'No questions in the bank yet.'),
+        const SizedBox(height: 14),
+        _NoteCard(note: d.note),
+        const SizedBox(height: 14),
+        const _QuickTestCard(),
+      ];
+      final stats = TileGrid(
+        children: [
+          StatTile(
+            label: 'Mock tests taken',
+            value: '${d.analytics.testsTaken}',
+            hint: d.analytics.testsTaken > 0 ? 'Average ${d.analytics.avgScorePct}%' : 'Results count once released',
+          ),
+          StatTile(label: 'Accuracy', value: '${d.analytics.accuracy}%', hint: 'All modes'),
+          StatTile(label: 'Questions solved', value: fmtInt(d.analytics.questionsSolved), hint: '${d.analytics.quickSolved} in Quick Tests'),
+          StatTile(label: 'Longest streak', value: '${d.streak.longest} 🔥'),
+        ],
+      );
+      final mocks = [
+        SectionTitle('Full-Length Mock Tests', trailing: 'All mocks', onTrailing: () => context.go('/mocks')),
+        if (d.mocks.isEmpty)
+          const EmptyState(title: 'No mocks open right now', body: 'You’re all caught up. New mocks will appear here.')
+        else
+          DividedCard(
+            children: [for (final m in d.mocks) MockRow(test: m, local: local[m.id])],
+          ),
+        const SizedBox(height: 26),
+        const SectionTitle('Recent mock results'),
+        if (d.recent.isEmpty)
+          const EmptyState(title: 'No released results yet', body: 'Your scores, ranks and solutions appear here once results are out.')
+        else
+          DividedCard(children: [for (final r in d.recent) _ResultRow(result: r)]),
+      ];
+      final focus = [
+        const SectionTitle('Focus areas'),
+        if (d.analytics.weakest.isEmpty)
+          const EmptyState(title: 'Not enough data yet', body: 'Answer a few more questions and we’ll point out the chapters that need attention.')
+        else
+          DividedCard(children: [for (final c in d.analytics.weakest.take(4)) _FocusRow(chapter: c)]),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: () => context.go('/practice'), child: const Text('Chapter-wise Practice')),
+      ];
+      const revision = [SectionTitle('Revision'), RevisionCard()];
+
       return RefreshIndicator(
         color: BrandColors.brand700,
         onRefresh: reload,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            Text('Hi ${d.user.firstName} 👋', style: serif(size: 30)),
-            const SizedBox(height: 2),
-            Text(
-              '${d.user.targetYear != null ? 'NEET UG ${d.user.targetYear} · ' : ''}${fmtDayLong(DateTime.now())}',
-              style: const TextStyle(color: BrandColors.muted, fontSize: 13.5),
-            ),
-            const SizedBox(height: 18),
-            if (running != null) ...[_ResumeBanner(testId: running.testId, title: running.title), const SizedBox(height: 14)],
-            if (d.qotd != null)
-              _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
-            else
-              const EmptyState(title: 'Question of the Day', body: 'No questions in the bank yet.'),
-            const SizedBox(height: 14),
-            _NoteCard(note: d.note),
-            const SizedBox(height: 14),
-            const _QuickTestCard(),
-            const SizedBox(height: 14),
-            TileGrid(
-              children: [
-                StatTile(
-                  label: 'Mock tests taken',
-                  value: '${d.analytics.testsTaken}',
-                  hint: d.analytics.testsTaken > 0 ? 'Average ${d.analytics.avgScorePct}%' : 'Results count once released',
-                ),
-                StatTile(label: 'Accuracy', value: '${d.analytics.accuracy}%', hint: 'All modes'),
-                StatTile(label: 'Questions solved', value: fmtInt(d.analytics.questionsSolved), hint: '${d.analytics.quickSolved} in Quick Tests'),
-                StatTile(label: 'Longest streak', value: '${d.streak.longest} 🔥'),
-              ],
-            ),
-            const SizedBox(height: 26),
-            SectionTitle('Full-Length Mock Tests', trailing: 'All mocks', onTrailing: () => context.go('/mocks')),
-            if (d.mocks.isEmpty)
-              const EmptyState(title: 'No mocks open right now', body: 'You’re all caught up. New mocks will appear here.')
-            else
-              DividedCard(
-                children: [for (final m in d.mocks) MockRow(test: m, local: local[m.id])],
+        child: context.isWide
+            // iPad in landscape: today's work on the left, tests and progress on the right.
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                children: [
+                  ReadableWidth(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...greeting,
+                        TwoColumns(
+                          left: [...today, const SizedBox(height: 26), ...focus, const SizedBox(height: 26), ...revision],
+                          right: [stats, const SizedBox(height: 26), ...mocks],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: [
+                  ...greeting,
+                  ...today,
+                  const SizedBox(height: 14),
+                  stats,
+                  const SizedBox(height: 26),
+                  ...mocks,
+                  const SizedBox(height: 26),
+                  ...focus,
+                  const SizedBox(height: 26),
+                  ...revision,
+                ],
               ),
-            const SizedBox(height: 26),
-            const SectionTitle('Recent mock results'),
-            if (d.recent.isEmpty)
-              const EmptyState(title: 'No released results yet', body: 'Your scores, ranks and solutions appear here once results are out.')
-            else
-              DividedCard(children: [for (final r in d.recent) _ResultRow(result: r)]),
-            const SizedBox(height: 26),
-            const SectionTitle('Focus areas'),
-            if (d.analytics.weakest.isEmpty)
-              const EmptyState(title: 'Not enough data yet', body: 'Answer a few more questions and we’ll point out the chapters that need attention.')
-            else
-              DividedCard(children: [for (final c in d.analytics.weakest.take(4)) _FocusRow(chapter: c)]),
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: () => context.go('/practice'), child: const Text('Chapter-wise Practice')),
-            const SizedBox(height: 26),
-            const SectionTitle('Revision'),
-            const RevisionCard(),
-          ],
-        ),
       );
     },
   );

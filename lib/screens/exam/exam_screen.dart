@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
+import '../../widgets/adaptive.dart';
 import '../../widgets/common.dart';
 import '../../widgets/qtext.dart';
 import '../../widgets/question_widgets.dart';
@@ -27,7 +28,8 @@ class ExamScreen extends StatefulWidget {
 }
 
 /// Full-length tests run in full screen (status and navigation bars hidden); the bars come
-/// back when the exam closes. The whole app is already locked to portrait (main.dart).
+/// back when the exam closes. Phones stay in portrait (main.dart); on an iPad in landscape the
+/// question palette stays open beside the question.
 void _enterExamMode() {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 }
@@ -114,41 +116,44 @@ class _FocusGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: BrandColors.cream200,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded)),
-                ),
-                const Spacer(),
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: const BoxDecoration(color: BrandColors.brand100, shape: BoxShape.circle),
-                    child: const Icon(Icons.do_not_disturb_on_outlined, size: 36, color: BrandColors.brand800),
+        body: ReadableWidth(
+          maxWidth: 560,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded)),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text('Turn on Do Not Disturb to start', textAlign: TextAlign.center, style: serif(size: 26, height: 1.15)),
-                const SizedBox(height: 10),
-                const Text(
-                  'Mock tests run with Do Not Disturb on, so notifications and calls can’t interrupt you. '
-                  'Neetora switches it on when the exam starts and back to your usual setting when you finish. Alarms still ring.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: BrandColors.muted, height: 1.5, fontSize: 14.5),
-                ),
-                const SizedBox(height: 18),
-                const _Step(n: 1, text: 'Tap the button below.'),
-                const _Step(n: 2, text: 'Find Neetora in the list and switch it on.'),
-                const _Step(n: 3, text: 'Come back. The exam starts on its own; the timer hasn’t started yet.'),
-                const Spacer(),
-                FilledButton(onPressed: onAllow, child: const Text('Allow Do Not Disturb')),
-              ],
+                  const Spacer(),
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: const BoxDecoration(color: BrandColors.brand100, shape: BoxShape.circle),
+                      child: const Icon(Icons.do_not_disturb_on_outlined, size: 36, color: BrandColors.brand800),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Turn on Do Not Disturb to start', textAlign: TextAlign.center, style: serif(size: 26, height: 1.15)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Mock tests run with Do Not Disturb on, so notifications and calls can’t interrupt you. '
+                    'Neetora switches it on when the exam starts and back to your usual setting when you finish. Alarms still ring.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: BrandColors.muted, height: 1.5, fontSize: 14.5),
+                  ),
+                  const SizedBox(height: 18),
+                  const _Step(n: 1, text: 'Tap the button below.'),
+                  const _Step(n: 2, text: 'Find Neetora in the list and switch it on.'),
+                  const _Step(n: 3, text: 'Come back. The exam starts on its own; the timer hasn’t started yet.'),
+                  const Spacer(),
+                  FilledButton(onPressed: onAllow, child: const Text('Allow Do Not Disturb')),
+                ],
+              ),
             ),
           ),
         ),
@@ -462,6 +467,7 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
     final sections = Subject.values.where((s) => qs.any((x) => x.subject == s)).toList();
     final low = remaining < const Duration(minutes: 5);
     final last = index == qs.length - 1;
+    final wide = context.isWide;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Light status-bar icons on the maroon exam header.
@@ -567,103 +573,145 @@ class _ExamState extends State<_Exam> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-              // Question
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: ListView(
-                    key: ValueKey(index),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              if (wide)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Text('Question ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                          Text(' of ${qs.length}', style: const TextStyle(color: BrandColors.muted, fontSize: 14)),
-                          const Spacer(),
-                          if (q.multi) const Pill('Multiple correct', tone: Tone.amber) else const Pill('Single correct', tone: Tone.grey),
-                          const SizedBox(width: 6),
-                          Pill('+${fmtMarks(session.marksCorrect)} / ${fmtMarks(session.marksWrong)}', tone: Tone.grey),
-                        ],
-                      ),
-                      if (marked.contains(q.id))
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Row(
-                            children: [
-                              Icon(Icons.bookmark_rounded, size: 16, color: BrandColors.qMarked),
-                              SizedBox(width: 4),
-                              Text(
-                                'Marked for review',
-                                style: TextStyle(color: BrandColors.qMarked, fontWeight: FontWeight.w700, fontSize: 12.5),
-                              ),
-                            ],
+                      Expanded(child: Column(children: [Expanded(child: _question(wide: true)), _controls(wide: true, last: last)])),
+                      const VerticalDivider(width: 1, thickness: 1, color: BrandColors.line),
+                      SizedBox(
+                        width: 340,
+                        child: ColoredBox(
+                          color: BrandColors.cream50,
+                          child: _PaletteBody(
+                            padding: EdgeInsets.fromLTRB(16, 16, 16 + MediaQuery.paddingOf(context).right, 16 + MediaQuery.paddingOf(context).bottom),
+                            questions: qs,
+                            statusOf: statusOf,
+                            current: index,
+                            counts: _counts,
+                            onPick: _go,
+                            onSubmit: _confirmSubmit,
                           ),
                         ),
-                      const SizedBox(height: 14),
-                      QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 16.5, height: 1.55, fontWeight: FontWeight.w500, color: BrandColors.ink)),
-                      const SizedBox(height: 18),
-                      if (q.multi) const MultiHint(),
-                      for (var i = 0; i < 4; i++)
-                        OptionTile(
-                          index: i,
-                          text: q.options[i],
-                          multi: q.multi,
-                          look: picked.contains(i) ? OptionLook.selected : OptionLook.idle,
-                          onTap: submitting ? null : () => _choose(i),
-                        ),
+                      ),
                     ],
                   ),
-                ),
-              ),
-              // Controls
-              Container(
-                padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: BrandColors.line)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: BrandColors.qMarked),
-                            onPressed: _markAndNext,
-                            icon: Icon(marked.contains(q.id) ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined, size: 19),
-                            label: Text(marked.contains(q.id) ? 'Unmark review' : 'Mark for review & next'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                          onPressed: picked.isEmpty ? null : _clear,
-                          child: const Text('Clear'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _SquareButton(icon: Icons.chevron_left_rounded, tooltip: 'Previous', onTap: index == 0 ? null : () => _go(index - 1)),
-                        const SizedBox(width: 8),
-                        _SquareButton(icon: Icons.grid_view_rounded, tooltip: 'Question palette', onTap: _openPalette),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: submitting ? null : _next,
-                            child: Text(submitting ? 'Submitting…' : (last ? 'Save & finish' : 'Save & next')),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+                )
+              else ...[
+                Expanded(child: _question(wide: false)),
+                _controls(wide: false, last: last),
+              ],
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// The question and its options. On wide screens the text keeps a readable line length.
+  Widget _question({required bool wide}) => LayoutBuilder(
+        builder: (context, c) {
+          final side = wide ? ((c.maxWidth - 820) / 2).clamp(24.0, double.infinity) : 16.0;
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: ListView(
+              key: ValueKey(index),
+              padding: EdgeInsets.fromLTRB(side, 16, side, 20),
+              children: [
+                Row(
+                  children: [
+                    Text('Question ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(' of ${qs.length}', style: const TextStyle(color: BrandColors.muted, fontSize: 14)),
+                    const Spacer(),
+                    if (q.multi) const Pill('Multiple correct', tone: Tone.amber) else const Pill('Single correct', tone: Tone.grey),
+                    const SizedBox(width: 6),
+                    Pill('+${fmtMarks(session.marksCorrect)} / ${fmtMarks(session.marksWrong)}', tone: Tone.grey),
+                  ],
+                ),
+                if (marked.contains(q.id))
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.bookmark_rounded, size: 16, color: BrandColors.qMarked),
+                        SizedBox(width: 4),
+                        Text(
+                          'Marked for review',
+                          style: TextStyle(color: BrandColors.qMarked, fontWeight: FontWeight.w700, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                QText(q.text, imageUrl: q.imageUrl, style: const TextStyle(fontSize: 16.5, height: 1.55, fontWeight: FontWeight.w500, color: BrandColors.ink)),
+                const SizedBox(height: 18),
+                if (q.multi) const MultiHint(),
+                for (var i = 0; i < 4; i++)
+                  OptionTile(
+                    index: i,
+                    text: q.options[i],
+                    multi: q.multi,
+                    look: picked.contains(i) ? OptionLook.selected : OptionLook.idle,
+                    onTap: submitting ? null : () => _choose(i),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+
+  Widget _controls({required bool wide, required bool last}) {
+    final mark = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: BrandColors.qMarked),
+      onPressed: _markAndNext,
+      icon: Icon(marked.contains(q.id) ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined, size: 19),
+      label: Text(marked.contains(q.id) ? 'Unmark review' : 'Mark for review & next'),
+    );
+    final clear = OutlinedButton(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+      onPressed: picked.isEmpty ? null : _clear,
+      child: const Text('Clear'),
+    );
+    final prev = _SquareButton(icon: Icons.chevron_left_rounded, tooltip: 'Previous', onTap: index == 0 ? null : () => _go(index - 1));
+    final next = FilledButton(
+      onPressed: submitting ? null : _next,
+      child: Text(submitting ? 'Submitting…' : (last ? 'Save & finish' : 'Save & next')),
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: BrandColors.line)),
+      ),
+      child: wide
+          // One row; the palette is already open beside the question.
+          ? Row(
+              children: [
+                prev,
+                const SizedBox(width: 8),
+                Expanded(child: mark),
+                const SizedBox(width: 8),
+                clear,
+                const SizedBox(width: 8),
+                Expanded(child: next),
+              ],
+            )
+          : Column(
+              children: [
+                Row(children: [Expanded(child: mark), const SizedBox(width: 8), clear]),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    prev,
+                    const SizedBox(width: 8),
+                    _SquareButton(icon: Icons.grid_view_rounded, tooltip: 'Question palette', onTap: _openPalette),
+                    const SizedBox(width: 8),
+                    Expanded(child: next),
+                  ],
+                ),
+              ],
+            ),
     );
   }
 
@@ -752,17 +800,52 @@ class _PaletteSheet extends StatelessWidget {
   final VoidCallback onSubmit;
 
   @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        minChildSize: 0.4,
+        builder: (context, scroll) => _PaletteBody(
+          controller: scroll,
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + navBarInset(context)),
+          questions: questions,
+          statusOf: statusOf,
+          current: current,
+          counts: counts,
+          onPick: onPick,
+          onSubmit: onSubmit,
+        ),
+      );
+}
+
+/// The palette itself: in a sheet on phones, always open beside the question on wide screens.
+class _PaletteBody extends StatelessWidget {
+  const _PaletteBody({
+    required this.questions,
+    required this.statusOf,
+    required this.current,
+    required this.counts,
+    required this.onPick,
+    required this.onSubmit,
+    required this.padding,
+    this.controller,
+  });
+  final List<Question> questions;
+  final QStatus Function(Question) statusOf;
+  final int current;
+  final Map<QStatus, int> counts;
+  final ValueChanged<int> onPick;
+  final VoidCallback onSubmit;
+  final EdgeInsets padding;
+  final ScrollController? controller;
+
+  @override
   Widget build(BuildContext context) {
     final sections = Subject.values.where((s) => questions.any((q) => q.subject == s));
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.75,
-      maxChildSize: 0.95,
-      minChildSize: 0.4,
-      builder: (context, scroll) => ListView(
-        controller: scroll,
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + navBarInset(context)),
-        children: [
+    return ListView(
+      controller: controller,
+      padding: padding,
+      children: [
           Text('Question palette', style: serif(size: 22)),
           const SizedBox(height: 12),
           Wrap(
@@ -802,8 +885,7 @@ class _PaletteSheet extends StatelessWidget {
           ],
           const SizedBox(height: 24),
           FilledButton(onPressed: onSubmit, child: const Text('Submit test')),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -822,48 +904,51 @@ class _OfflineCover extends StatelessWidget {
     final last = warnings >= maxConnectionWarnings;
     return Scaffold(
       backgroundColor: BrandColors.brand900,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                const Icon(Icons.timer_outlined, color: BrandColors.brand200, size: 18),
-                const SizedBox(width: 6),
-                Text(clock(remaining), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
+      body: ReadableWidth(
+        maxWidth: 560,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  const Icon(Icons.timer_outlined, color: BrandColors.brand200, size: 18),
+                  const SizedBox(width: 6),
+                  Text(clock(remaining), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: last ? BrandColors.qNotAnswered : Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                    child: Text('Warning $warnings of $maxConnectionWarnings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  ),
+                ]),
                 const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: last ? BrandColors.qNotAnswered : Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
-                  child: Text('Warning $warnings of $maxConnectionWarnings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                const Icon(Icons.airplanemode_active_rounded, color: Colors.white, size: 56),
+                const SizedBox(height: 18),
+                Text('Turn airplane mode back on to continue', textAlign: TextAlign.center, style: serif(size: 28, color: Colors.white, height: 1.15)),
+                const SizedBox(height: 10),
+                Text(
+                  status.problem ?? '',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: BrandColors.brand200, fontSize: 15, height: 1.45),
                 ),
-              ]),
-              const Spacer(),
-              const Icon(Icons.airplanemode_active_rounded, color: Colors.white, size: 56),
-              const SizedBox(height: 18),
-              Text('Turn airplane mode back on to continue', textAlign: TextAlign.center, style: serif(size: 28, color: Colors.white, height: 1.15)),
-              const SizedBox(height: 10),
-              Text(
-                status.problem ?? '',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: BrandColors.brand200, fontSize: 15, height: 1.45),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                last
-                    ? 'This is your last warning. If your phone goes online again, your test is submitted automatically.'
-                    : 'Your timer is still running. The test continues as soon as your phone is offline again.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600),
-              ),
-              const Spacer(),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BrandColors.brand900),
-                onPressed: status.airplane && status.wifi ? device.openWifiSettings : device.openAirplaneSettings,
-                child: Text(status.airplane && status.wifi ? 'Open Wi-Fi settings' : 'Open airplane mode settings'),
-              ),
-            ],
+                const SizedBox(height: 14),
+                Text(
+                  last
+                      ? 'This is your last warning. If your phone goes online again, your test is submitted automatically.'
+                      : 'Your timer is still running. The test continues as soon as your phone is offline again.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BrandColors.brand900),
+                  onPressed: status.airplane && status.wifi ? device.openWifiSettings : device.openAirplaneSettings,
+                  child: Text(status.airplane && status.wifi ? 'Open Wi-Fi settings' : 'Open airplane mode settings'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
