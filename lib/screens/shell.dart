@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/colors.dart';
+import '../widgets/adaptive.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
 
@@ -23,6 +24,7 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user;
+    final wide = context.isWide;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -38,19 +40,41 @@ class AppShell extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
-      body: shell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: BrandColors.line))),
-        child: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: [
-            for (final (icon, selected, label) in _tabs) NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-          ],
-        ),
-      ),
+      // On a wide screen (iPad in landscape) the tabs move to a rail on the left.
+      body: wide
+          ? Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: shell.currentIndex,
+                  onDestinationSelected: _select,
+                  labelType: NavigationRailLabelType.all,
+                  backgroundColor: Colors.white,
+                  destinations: [
+                    for (final (icon, selected, label) in _tabs)
+                      NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label)),
+                  ],
+                ),
+                const VerticalDivider(width: 1, thickness: 1, color: BrandColors.line),
+                Expanded(child: shell),
+              ],
+            )
+          : shell,
+      bottomNavigationBar: wide
+          ? null
+          : DecoratedBox(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: BrandColors.line))),
+              child: NavigationBar(
+                selectedIndex: shell.currentIndex,
+                onDestinationSelected: _select,
+                destinations: [
+                  for (final (icon, selected, label) in _tabs) NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
+                ],
+              ),
+            ),
     );
   }
+
+  void _select(int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex);
 }
 
 /// The bell, with the number of unread alerts. Checked when the app opens, when it comes back
