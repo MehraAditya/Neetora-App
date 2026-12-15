@@ -808,7 +808,8 @@ class _PaletteSheet extends StatelessWidget {
   }
 }
 
-/// Covers the exam while the phone is online. The timer keeps running underneath. Each time
+/// Covers the exam while the phone is online (on iOS also while Guided Access is off or the
+/// screen is recorded or mirrored, so the paper never shows). The timer keeps running underneath. Each time
 /// counts as a warning; after the last one, going online again submits the test.
 class _OfflineCover extends StatelessWidget {
   const _OfflineCover({required this.status, required this.warnings, required this.remaining, required this.device});
@@ -820,6 +821,12 @@ class _OfflineCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final last = warnings >= maxConnectionWarnings;
+    final (icon, title) = switch (status) {
+      OfflineStatus(ios: false) => (Icons.airplanemode_active_rounded, 'Turn airplane mode back on to continue'),
+      OfflineStatus(offline: false) => (Icons.wifi_off_rounded, 'Go offline again to continue'),
+      OfflineStatus(guidedAccess: false) => (Icons.lock_outline_rounded, 'Turn Guided Access back on to continue'),
+      _ => (Icons.videocam_off_outlined, 'Stop screen recording to continue'),
+    };
     return Scaffold(
       backgroundColor: BrandColors.brand900,
       body: SafeArea(
@@ -840,9 +847,9 @@ class _OfflineCover extends StatelessWidget {
                 ),
               ]),
               const Spacer(),
-              const Icon(Icons.airplanemode_active_rounded, color: Colors.white, size: 56),
+              Icon(icon, color: Colors.white, size: 56),
               const SizedBox(height: 18),
-              Text('Turn airplane mode back on to continue', textAlign: TextAlign.center, style: serif(size: 28, color: Colors.white, height: 1.15)),
+              Text(title, textAlign: TextAlign.center, style: serif(size: 28, color: Colors.white, height: 1.15)),
               const SizedBox(height: 10),
               Text(
                 status.problem ?? '',
@@ -853,16 +860,17 @@ class _OfflineCover extends StatelessWidget {
               Text(
                 last
                     ? 'This is your last warning. If your phone goes online again, your test is submitted automatically.'
-                    : 'Your timer is still running. The test continues as soon as your phone is offline again.',
+                    : 'Your timer is still running. The test continues as soon as ${status.ios ? 'this is fixed' : 'your phone is offline again'}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BrandColors.brand900),
-                onPressed: status.airplane && status.wifi ? device.openWifiSettings : device.openAirplaneSettings,
-                child: Text(status.airplane && status.wifi ? 'Open Wi-Fi settings' : 'Open airplane mode settings'),
-              ),
+              if (!status.ios)
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BrandColors.brand900),
+                  onPressed: status.airplane && status.wifi ? device.openWifiSettings : device.openAirplaneSettings,
+                  child: Text(status.airplane && status.wifi ? 'Open Wi-Fi settings' : 'Open airplane mode settings'),
+                ),
             ],
           ),
         ),

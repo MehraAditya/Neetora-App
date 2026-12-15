@@ -103,6 +103,32 @@ void main() {
     expect(s.violations.map((v) => v.type).toSet(), {'airplane_off'});
   });
 
+  test('iPhone: offline, Guided Access and no screen capture are all needed', () async {
+    final (_, exams, device) = await setup();
+    final s = await exams.download('m-demo');
+    s.start(device.mono, device.boot);
+    const ok = OfflineStatus(airplane: true, wifi: false, online: false, ios: true, guidedAccess: true);
+    const online = OfflineStatus(airplane: false, wifi: true, online: true, ios: true, guidedAccess: true);
+    const noGuidedAccess = OfflineStatus(airplane: true, wifi: false, online: false, ios: true);
+    const captured = OfflineStatus(airplane: true, wifi: false, online: false, ios: true, guidedAccess: true, captured: true);
+    expect(ok.ok, isTrue);
+    expect(ok.problem, isNull);
+    for (final bad in [online, noGuidedAccess, captured]) {
+      expect(bad.ok, isFalse);
+      expect(bad.problem, isNotNull);
+    }
+    // Android statuses never ask for Guided Access.
+    expect(const OfflineStatus(airplane: true, wifi: false, online: false).ok, isTrue);
+
+    expect(s.checkConnection(online, 0), ConnectionEvent.warning);
+    s.checkConnection(ok, 0);
+    expect(s.checkConnection(noGuidedAccess, 0), ConnectionEvent.warning);
+    s.checkConnection(ok, 0);
+    expect(s.checkConnection(captured, 0), ConnectionEvent.warning);
+    expect(s.warnings, 3);
+    expect(s.violations.map((v) => v.type), ['online', 'guided_access_off', 'screen_captured']);
+  });
+
   test('violations are only recorded when the admin made the mock proctored', () async {
     final s = OfflineSession(
       attemptId: 'a',
