@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Links to the website open the app when it is installed (Universal Links).
+	     iOS checks https://neetora.com/.well-known/apple-app-site-association, which names
+	     this app and lists the paths it opens. See docs/ios-universal-links.md. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:neetora.com</string>
+	</array>
+</dict>
+</plist>

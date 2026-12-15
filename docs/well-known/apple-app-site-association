@@ -1,0 +1,28 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAM_ID.com.neetora.app"],
+        "components": [
+          { "/": "/admin", "exclude": true },
+          { "/": "/admin/*", "exclude": true },
+          { "/": "/" },
+          { "/": "/login" },
+          { "/": "/signup" },
+          { "/": "/dashboard" },
+          { "/": "/quick-test" },
+          { "/": "/tests" },
+          { "/": "/tests/*" },
+          { "/": "/results/*" },
+          { "/": "/practice" },
+          { "/": "/analytics" },
+          { "/": "/revision" },
+          { "/": "/profile" },
+          { "/": "/alerts" },
+          { "/": "/privacy" },
+          { "/": "/terms" }
+        ]
+      }
+    ]
+  }
+}
