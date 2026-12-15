@@ -34,7 +34,8 @@
             <!-- Links to the website open the app when it is installed (Android App Links).
                  Android checks https://neetora.com/.well-known/assetlinks.json, which names this
                  app and its signing key. Only student pages are listed, so /admin and anything
-                 else stay in the browser. lib/router.dart turns each web path into its screen. -->
+                 else stay in the browser. lib/router.dart turns each web path into its screen.
+                 iOS opens the same paths: keep docs/well-known/apple-app-site-association in step. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

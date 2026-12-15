@@ -40,7 +40,8 @@ GoRouter buildRouter(AppState app) => GoRouter(
       },
       routes: [
         // The website's addresses, for links to neetora.com that open the app (the list of
-        // addresses is in AndroidManifest.xml). Each one goes to the screen that matches it.
+        // addresses is in AndroidManifest.xml and, for iOS, in
+        // docs/well-known/apple-app-site-association). Each one goes to the screen that matches it.
         GoRoute(path: '/', redirect: (_, _) => '/home'),
         GoRoute(path: '/dashboard', redirect: (_, _) => '/home'),
         GoRoute(path: '/quick-test', redirect: (_, _) => '/quick'),
