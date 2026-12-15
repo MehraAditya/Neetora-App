@@ -60,7 +60,7 @@ Response:
   "reason": "student | timeUp | connection",
   "warnings": 1,
   "rebooted": false,
-  "violations": [ { "type": "airplane_off | wifi_on | online | left_app | restart", "at": "…Z" } ]
+  "violations": [ { "type": "airplane_off | wifi_on | online | guided_access_off | screen_captured | left_app | restart", "at": "…Z" } ]
 }
 ```
 

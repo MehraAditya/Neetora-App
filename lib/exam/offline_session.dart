@@ -14,7 +14,7 @@ enum ConnectionEvent { fine, warning, stillBroken, autoSubmit }
 /// Something recorded during a proctored mock, with the (server-anchored) time it happened.
 class Violation {
   const Violation(this.type, this.atServerMs);
-  final String type; // airplane_off, wifi_on, online, left_app, restart
+  final String type; // airplane_off, wifi_on, online, guided_access_off, screen_captured, left_app, restart
   final int atServerMs;
 
   Map<String, Object> toJson() => {'type': type, 'at': atServerMs};

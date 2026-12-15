@@ -57,6 +57,11 @@ Flutter side: implement `DeviceGuard` (`lib/platform/device.dart`) for iOS with 
 to the status it returns; `ExamFocus.required` stays false on iOS. The instructions checklist
 and the exam's warning logic pick the iOS steps when running on iOS.
 
+Status (2026-12-15): the channel, the no-internet / Guided Access / screen-capture checks,
+the iOS checklist and the cover screen are in. Not yet: the iPad full-screen check, recording
+screenshots for admins, the `BGProcessingTask` upload, and Keychain/CryptoKit storage. Note that
+iOS shifts `kern.boottime` when the clock is set by hand, which the app reads as a restart.
+
 Needs a Mac with Xcode, an Apple Developer account, and a real iPhone and iPad to test.
 Before shipping, confirm on devices which pop-ups, calls and alarms still appear during
 Guided Access.

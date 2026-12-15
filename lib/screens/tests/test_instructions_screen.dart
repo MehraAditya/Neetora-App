@@ -211,12 +211,19 @@ class _InstructionsBody extends StatelessWidget {
                     '${t.partialMarking ? 'If you tick only some of the correct options and no wrong one, you earn +1 for each correct option ticked; ticking all of them earns full marks. Ticking any wrong option carries the negative marks.' : 'Only the complete set of correct options earns marks; any other answer carries the negative marks.'}',
                 if (ExamFocus.required)
                   'Do Not Disturb is required. Neetora switches it on for the whole exam and puts your usual setting back when you finish. Alarms still ring.',
-                if (DeviceGuard.instance.supported)
+                if (DeviceGuard.instance.supported && !DeviceGuard.ios)
                   'Keep airplane mode on, with Wi-Fi and all internet off, until you submit. If your phone goes online, the test pauses '
                       'with a warning and the timer keeps running. After $maxConnectionWarnings warnings, the next time submits your test automatically.',
-                if (t.proctored)
+                if (DeviceGuard.ios)
+                  'Stay offline (airplane mode, or Wi-Fi and mobile data off) and keep Guided Access on until you submit. If you go online, '
+                      'end Guided Access, or record or mirror the screen, the test pauses with a warning and the timer keeps running. '
+                      'After $maxConnectionWarnings warnings, the next time submits your test automatically.',
+                if (t.proctored && !DeviceGuard.ios)
                   'This mock is proctored: screenshots and screen recording are blocked, and leaving the app, turning airplane mode off, '
                       'turning on Wi-Fi or restarting the phone are recorded.',
+                if (t.proctored && DeviceGuard.ios)
+                  'This mock is proctored: going online, ending Guided Access, recording or mirroring the screen, leaving the app and '
+                      'restarting are recorded.',
                 'The timer keeps running if you close the app. The test submits automatically when time is up.',
                 'Answers save as soon as you choose them. Use the question palette to move between questions.',
                 'Mark for review flags a question. Questions that are answered and marked are evaluated.',
@@ -255,6 +262,7 @@ class _Footer extends StatefulWidget {
 /// The checklist, in order: Do Not Disturb, then airplane mode with Wi-Fi and internet off,
 /// then "I am ready to start". The start button stays locked until all three are done, and the
 /// connection is re-checked every second (turning Wi-Fi back on unticks "I am ready").
+/// On iPhone and iPad: no internet, then Guided Access, then "I am ready to start".
 class _FooterState extends State<_Footer> with WidgetsBindingObserver {
   bool? focusAllowed;
   OfflineStatus? status;
@@ -327,7 +335,7 @@ class _FooterState extends State<_Footer> with WidgetsBindingObserver {
           detail: focusOk ? 'Allowed. It switches on when the exam starts.' : 'Allow Neetora to turn it on during the exam.',
           action: focusOk ? null : ('Allow', ExamFocus.openAccessSettings),
         ),
-      if (device.supported)
+      if (device.supported && !status!.ios)
         _CheckRow(
           n: 2,
           done: focusOk && offlineOk,
@@ -338,6 +346,27 @@ class _FooterState extends State<_Footer> with WidgetsBindingObserver {
               ? (status!.airplane && status!.wifi ? ('Wi-Fi', device.openWifiSettings) : ('Settings', device.openAirplaneSettings))
               : null,
         ),
+      // iPhone and iPad: go offline first (Control Center and Settings are out of reach once
+      // Guided Access is on), then Guided Access. Screen capture only shows up while it's running.
+      if (device.supported && status!.ios) ...[
+        _CheckRow(
+          n: 1,
+          done: status!.offline,
+          title: 'No internet',
+          detail: status!.offline ? 'You are offline.' : 'Turn on airplane mode, or turn off Wi-Fi and mobile data for the whole device.',
+        ),
+        _CheckRow(
+          n: 2,
+          done: status!.offline && status!.guidedAccess,
+          locked: !status!.offline,
+          title: 'Guided Access on',
+          detail: status!.guidedAccess
+              ? 'Guided Access is on.'
+              : 'Settings → Accessibility → Guided Access, then come back here and triple-click the side or Home button.',
+        ),
+        if (status!.captured)
+          const _CheckRow(n: 3, done: false, title: 'Screen recording', detail: 'Stop screen recording, AirPlay or mirroring to start.'),
+      ],
       CheckboxListTile(
         value: ready,
         enabled: focusOk && offlineOk,
