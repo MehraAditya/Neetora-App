@@ -1,0 +1,54 @@
+name: iOS build
+
+# Builds the iPhone/iPad app on a GitHub-hosted Mac.
+# For now the build is unsigned: it proves the app compiles for iOS.
+# Signing and TestFlight upload get added once the Apple Developer
+# account (Team ID + App Store Connect API key) is ready.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show versions
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build iOS (release, unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned app
+        run: |
+          mkdir -p build/out/Payload
+          cp -R build/ios/iphoneos/Runner.app build/out/Payload/
+          cd build/out && zip -qry Neetora-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neetora-ios-unsigned
+          path: build/out/Neetora-unsigned.ipa
+          retention-days: 14
