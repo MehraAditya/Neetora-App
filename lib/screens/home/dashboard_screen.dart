@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
-import '../../data/marking.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../exam/offline_session.dart';
-import '../../state/app_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/theme.dart';
 import '../../util/format.dart';
 import '../../widgets/common.dart';
-import '../../widgets/discussion.dart';
 import '../../widgets/mock_row.dart';
 import '../../widgets/qtext.dart';
-import '../../widgets/question_widgets.dart';
-import '../results/solutions_screen.dart' show QuestionActions;
 import '../revision/revision_screen.dart' show RevisionCard;
+import 'qotd_card.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -43,7 +38,8 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 18),
             if (running != null) ...[_ResumeBanner(testId: running.testId, title: running.title), const SizedBox(height: 14)],
             if (d.qotd != null)
-              _QotdCard(question: d.qotd!, initial: d.qotdAnswer)
+              // Keyed by the question, so tomorrow's card starts fresh on its question side.
+              QotdCard(key: ValueKey(d.qotd!.id), question: d.qotd!, initial: d.qotdAnswer)
             else
               const EmptyState(title: 'Question of the Day', body: 'No questions in the bank yet.'),
             const SizedBox(height: 14),
@@ -128,120 +124,6 @@ class _ResumeBanner extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _QotdCard extends StatefulWidget {
-  const _QotdCard({required this.question, this.initial});
-  final Question question;
-  final QotdAnswer? initial;
-
-  @override
-  State<_QotdCard> createState() => _QotdCardState();
-}
-
-class _QotdCardState extends State<_QotdCard> {
-  late Set<int> _picked = {...?widget.initial?.selected};
-  late QotdAnswer? _answer = widget.initial;
-  bool _busy = false;
-
-  /// Today's question; once answered, with the key and explanation the server revealed.
-  Question get q {
-    final key = _answer?.correct;
-    return key == null ? widget.question : widget.question.withKey(key, _answer?.explanation);
-  }
-
-  void _tap(int i) {
-    if (_answer != null) return;
-    setState(() {
-      if (q.multi) {
-        _picked.contains(i) ? _picked.remove(i) : _picked.add(i);
-      } else {
-        _picked = {i};
-      }
-    });
-  }
-
-  Future<void> _check() async {
-    setState(() => _busy = true);
-    final app = context.read<AppState>();
-    try {
-      final a = await app.repo.answerQotd(_picked);
-      if (!mounted) return;
-      setState(() {
-        _answer = a;
-        _busy = false;
-      });
-      app.dataChanged();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      showToast(context, e is RepoException ? e.message : 'Couldn’t check your answer. Please try again.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final a = _answer;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Question of the Day',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BrandColors.brand900),
-                ),
-              ),
-              Pill(q.subject.label),
-            ],
-          ),
-          const SizedBox(height: 12),
-          QText(
-            q.text,
-            imageUrl: q.imageUrl,
-            style: const TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w500, color: BrandColors.ink),
-          ),
-          const SizedBox(height: 14),
-          if (q.multi && a == null) const MultiHint(),
-          for (var i = 0; i < 4; i++)
-            OptionTile(
-              index: i,
-              text: q.options[i],
-              multi: q.multi,
-              look: a == null ? (_picked.contains(i) ? OptionLook.selected : OptionLook.idle) : reviewLook(q, a.selected, i),
-              onTap: a == null ? () => _tap(i) : null,
-            ),
-          if (a == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 4),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(onPressed: _picked.isEmpty || _busy ? null : _check, child: Text(_busy ? 'Checking…' : 'Check answer')),
-              ),
-            )
-          else ...[
-            ExplanationBox(
-              text: q.explanation,
-              correct: a.isCorrect,
-              verdict: a.isCorrect ? 'Correct!' : 'Not quite. The answer is ${describeKey(q.correct)}.',
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 4),
-              child: Text(
-                '${a.percentCorrect}% of ${fmtInt(a.answeredBy)} students got this right.',
-                style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
-              ),
-            ),
-            DiscussionButton(questionId: q.id),
-          ],
-          QuestionActions(questionId: q.id),
-        ],
-      ),
-    );
-  }
 }
 
 class _NoteCard extends StatelessWidget {
