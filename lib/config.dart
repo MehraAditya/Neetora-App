@@ -4,6 +4,10 @@
 /// `adb reverse tcp:3000 tcp:3000` and http://localhost:3000).
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://neetora.com');
 
+/// The version shown on the Profile screen. Keep it equal to `version:` in pubspec.yaml (the part
+/// before the +): test/app_version_test.dart fails when the two differ.
+const appVersion = '1.0.1';
+
 /// Question figures ([image:id]) load from the same endpoint the website uses.
 String? imageUrlFor(String id) => apiBaseUrl.isEmpty ? null : '$apiBaseUrl/api/images/$id';
 

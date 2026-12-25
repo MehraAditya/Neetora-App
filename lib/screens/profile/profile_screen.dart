@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../data/india.dart';
 import '../../data/repository.dart';
 import '../../state/app_state.dart';
@@ -78,7 +79,7 @@ class ProfileScreen extends StatelessWidget {
           _Menu(children: [
             _Item(icon: Icons.description_outlined, label: 'Terms of Use', onTap: () => context.push('/legal/terms')),
             _Item(icon: Icons.privacy_tip_outlined, label: 'Privacy Policy', onTap: () => context.push('/legal/privacy')),
-            const _Item(icon: Icons.info_outline_rounded, label: 'App version', value: '1.0.0 (preview)'),
+            const _Item(icon: Icons.info_outline_rounded, label: 'App version', value: appVersion),
           ]),
           const SizedBox(height: 18),
           _Menu(children: [
